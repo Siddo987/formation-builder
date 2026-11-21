@@ -128,6 +128,32 @@
     updateSyncBadge();
     if(!markerBackdrop.hidden){ renderMarkerList(); renderMarkerTimeline(); updateMarkerWarnings(); }
   }
+  // The move (index of the Bild it leaves) that song time t falls in, or -1.
+  function moveAtTime(times, t){
+    for(var k = 0; k + 1 < times.length; k++) if(times[k] !== null && times[k + 1] !== null && times[k] < t && t < times[k + 1]) return k;
+    return -1;
+  }
+  // A Zwischenposition dragged onto the dock's timeline lands at t, in whichever move that falls in;
+  // the other Zwischenpositionen of the moves involved keep their place (the spread ones get it as `at`).
+  function moveBetweenTo(fromF, fromB, t){
+    var times = syncTimes(), k = moveAtTime(times, t), b = (state.formations[fromF].betweens || [])[fromB];
+    var at = k < 0 ? null : sanitizeBetweenAt((t - times[k]) / (times[k + 1] - times[k]));
+    if(!b || at === null) return;
+    [fromF, k].forEach(function(m){
+      var shares = betweenTimes(m); // js/state.js
+      (state.formations[m].betweens || []).forEach(function(x, n){
+        if(x !== b && sanitizeBetweenAt(x.at) === null && sanitizeBetweenAt(shares[n]) !== null) x.at = sanitizeBetweenAt(shares[n]);
+      });
+    });
+    var src = state.formations[fromF].betweens;
+    src.splice(src.indexOf(b), 1);
+    b.at = at;
+    var dst = state.formations[k].betweens || (state.formations[k].betweens = []);
+    var pos = dst.filter(function(x){ var a = sanitizeBetweenAt(x.at); return a !== null && a < at; }).length;
+    dst.splice(pos, 0, b);
+    enterBetweenEdit(k, pos); // js/formations.js — saves, and list and stage show it there
+    if(!markerBackdrop.hidden){ renderMarkerList(); updateMarkerWarnings(); }
+  }
   // Pointer drag of el (a number at pctOf(time) % across) — onto the bar line or beat nearest the
   // pointer (bildSnap, js/beats.js). A press that doesn't move 4 px stays a click.
   function dragBildMark(e, el, idx, timeAt, pctOf, click){

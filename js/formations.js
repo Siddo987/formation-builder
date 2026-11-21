@@ -331,15 +331,13 @@
       chipWrap.addEventListener('dragstart', function(e){
         betweenDragEl = chipWrap;
         chipWrap.classList.add('dragging');
-        if(e.dataTransfer){
-          e.dataTransfer.effectAllowed = 'move';
-          try{ e.dataTransfer.setData('text/plain', 'bw'); }catch(err){}
-        }
+        startBetweenDrag(e, idx, bIdx);
       });
       // Like the Bild cards: the DOM previews the new place while dragging, the data follows once.
       chipWrap.addEventListener('dragend', function(){
         chipWrap.classList.remove('dragging');
         betweenDragEl = null;
+        if(endBetweenDrag()) return; // dropped onto the dock's timeline
         var to = chipWrap.closest('.film-connector');
         if(!to) return;
         moveBetween(idx, bIdx, +to.dataset.f, Array.prototype.indexOf.call(chipWrap.parentNode.children, chipWrap));
@@ -420,11 +418,38 @@
     list.className = 'film-bars';
     var f = fIdx === undefined ? null : state.formations[fIdx], len = span[1] - span[0];
     var reached = f ? betweenTimes(fIdx).map(function(x){ return span[0] + x * len; }) : [], k = 0; // js/state.js
+    // A Zwischenposition: its number (click: pose it on the stage; drag: onto the dock's timeline) and
+    // its name, typed right here — clicking into the name poses it too.
     function betweenRow(){
-      var row = list.appendChild(document.createElement('div')), between = f.betweens[k];
+      var row = list.appendChild(document.createElement('div')), between = f.betweens[k], bIdx = k;
       row.className = 'film-bar-between';
-      row.appendChild(buildBetweenChip(f, fIdx, k, ''));
-      row.appendChild(document.createElement('span')).textContent = between.name || 'Zwischenposition ' + (k + 1);
+      var chipWrap = row.appendChild(buildBetweenChip(f, fIdx, bIdx, ', ziehen auf die Zeitleiste unten setzt ihren Zeitpunkt'));
+      chipWrap.draggable = true;
+      chipWrap.addEventListener('dragstart', function(e){ startBetweenDrag(e, fIdx, bIdx); });
+      chipWrap.addEventListener('dragend', endBetweenDrag);
+      var name = row.appendChild(document.createElement('input'));
+      name.type = 'text';
+      name.className = 'film-between-name';
+      name.maxLength = 40;
+      name.spellcheck = false;
+      name.autocomplete = 'off';
+      name.value = between.name || '';
+      name.placeholder = 'Zwischenposition ' + (bIdx + 1);
+      name.dataset.f = fIdx; name.dataset.b = bIdx;
+      name.setAttribute('aria-label', 'Name der Zwischenposition ' + (bIdx + 1));
+      name.addEventListener('focus', function(){
+        if(editingBetween && editingBetween.fIdx === fIdx && editingBetween.bIdx === bIdx) return;
+        enterBetweenEdit(fIdx, bIdx); // re-renders the list, so the focus goes to the new field
+        var again = filmTrackEl.querySelector('.film-between-name[data-f="' + fIdx + '"][data-b="' + bIdx + '"]');
+        if(again) again.focus();
+      });
+      name.addEventListener('input', function(){
+        between.name = name.value;
+        saveState();
+        updateBetweenEditBanner();
+        updatePlaybarInfo(); // the playbar's name readout also carries a Zwischenposition's own name
+      });
+      name.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === 'Escape'){ e.preventDefault(); name.blur(); } });
       k++;
     }
     bars.forEach(function(b, n){
@@ -1363,7 +1388,7 @@
         filmBarDropped = scrubDropped = null;
         showCardDrop(null);
         showScrubDrop(null);
-        if(s) moveBildTo(s.idx, s.t); // js/marker.js — onto the dock's timeline
+        if(s && s.idx !== undefined) moveBildTo(s.idx, s.t); // js/marker.js — onto the dock's timeline
         else if(d) setBildMark(d.idx, d.t); // js/marker.js — re-renders, so the order stays as it was
         else if(c){ filmTrackEl.insertBefore(card, c.before ? c.card : c.card.nextSibling); commitFilmstripOrder(); }
       });
@@ -1591,19 +1616,41 @@
   filmTrackEl.addEventListener('dragleave', function(e){ if(!filmTrackEl.contains(e.relatedTarget)) showCardDrop(null); });
   // A card dragged onto the dock's timeline lands at that spot in the song and in the order there
   // (moveBildTo, js/marker.js); a ghost number shows where, on the bar line or beat nearest the pointer.
-  var scrubGhost = null, scrubDropped = null; // playScrubEl: js/state.js
+  // Zwischenpositionen too: one lands in whichever move that spot falls in (moveBetweenTo).
+  var scrubGhost = null, scrubDropped = null, betweenDragSrc = null; // playScrubEl: js/state.js
+  function startBetweenDrag(e, fIdx, bIdx){
+    betweenDragSrc = {f: fIdx, b: bIdx};
+    if(e.dataTransfer){
+      e.dataTransfer.effectAllowed = 'move';
+      try{ e.dataTransfer.setData('text/plain', 'bw'); }catch(err){}
+    }
+  }
+  // true when the chip was dropped onto the dock's timeline (and moved there)
+  function endBetweenDrag(){
+    var s = scrubDropped;
+    betweenDragSrc = scrubDropped = null;
+    showScrubDrop(null);
+    if(s) moveBetweenTo(s.f, s.b, s.t); // js/marker.js
+    return !!s;
+  }
   function scrubDropAt(e){
-    var idx = dragSourceId ? state.formations.findIndex(function(f){ return f.id === dragSourceId; }) : -1;
-    if(idx < 0 || !isSyncActive() || !songDurationSec() || !bildMarkMovable(idx)) return null;
+    if(!isSyncActive() || !songDurationSec()) return null;
     var r = scrubTicksEl.getBoundingClientRect(), t = bildSnap(dockTimeAt((e.clientX - r.left) / r.width));
+    if(betweenDragSrc){
+      var k = moveAtTime(syncTimes(), t); // js/marker.js
+      return k >= 0 && bildMarkMovable(betweenDragSrc.f) && bildMarkMovable(k) ? {f: betweenDragSrc.f, b: betweenDragSrc.b, t: t} : null;
+    }
+    var idx = dragSourceId ? state.formations.findIndex(function(f){ return f.id === dragSourceId; }) : -1;
+    if(idx < 0 || !bildMarkMovable(idx)) return null;
     return bildMarkFree(idx, t, syncTimes()) ? {idx: idx, t: t} : null;
   }
   function showScrubDrop(d){
     if(!d){ if(scrubGhost) scrubGhost.remove(); scrubGhost = null; return; }
     if(!scrubGhost || !scrubGhost.isConnected) scrubGhost = scrubTicksEl.appendChild(document.createElement('span'));
-    scrubGhost.className = 'dragging';
+    var between = d.f === undefined ? null : state.formations[d.f].betweens[d.b];
+    scrubGhost.className = 'dragging' + (between ? ' between' : '');
     scrubGhost.style.left = dockPct(d.t) + '%';
-    scrubGhost.textContent = (d.idx + 1) + ' · ' + (barLineLabel(d.t) || formatTime(d.t, 2));
+    scrubGhost.textContent = (between ? between.name || 'Zwischenposition ' + (d.b + 1) : d.idx + 1) + ' · ' + (barLineLabel(d.t) || formatTime(d.t, 2));
   }
   playScrubEl.addEventListener('dragover', function(e){
     var d = scrubDropAt(e);

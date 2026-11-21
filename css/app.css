@@ -698,6 +698,7 @@ body.hide-facing .dancer .rot-indicator{display:none;}
 .scrub-ticks span.active::before{background:var(--primary);}
 .scrub.synced .scrub-ticks span{cursor:grab;touch-action:none;} /* ziehen verschiebt die Marke */
 .scrub-ticks span.dragging{z-index:2;cursor:grabbing;white-space:nowrap;border-color:var(--primary);}
+.scrub-ticks span.dragging.between{border-color:var(--pair);color:var(--pair);}
 /* Name des Bilds beim Überfahren der Zahl */
 .scrub-ticks span:not(.dragging):hover::after{
   content:attr(data-name);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);z-index:3;
@@ -907,7 +908,13 @@ body.hide-facing .dancer .rot-indicator{display:none;}
 .film-bar:hover .film-bar-add,.film-bar-add:focus-visible{opacity:1;}
 .film-bar-add:hover{background:var(--pair);color:var(--panel);}
 .film-bar-between{display:flex;align-items:center;gap:6px;min-height:26px;padding-left:26px;font-size:12px;color:var(--pair);}
-.film-bar-between > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.film-between-name{
+  flex:1;min-width:0;height:22px;padding:1px 6px;border:1px solid transparent;border-radius:4px;
+  background:transparent;font:inherit;font-size:12px;color:var(--pair);text-overflow:ellipsis;
+}
+.film-between-name:hover{border-color:var(--line-strong);background:var(--panel);}
+.film-between-name:focus{background:var(--panel);outline:2px solid var(--pair);outline-offset:-2px;border-color:transparent;}
+.film-between-name::placeholder{color:var(--pair);opacity:.75;}
 .film-connector.has-bars > .film-between-chips,.film-connector.has-bars > .film-between-add{display:none;}
 /* Tempo und Drehungen gelten für den ganzen Weg: oben am Weg, eine Klammer über alle seine Takte (#2186) */
 .film-move-head{order:-3;flex:1 0 100%;display:flex;align-items:center;gap:4px;min-height:24px;}
