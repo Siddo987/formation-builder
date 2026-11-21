@@ -82,8 +82,9 @@
   }
 
   /* Moving a Bild's mark by dragging: its number on the dock's timeline, its flag over the Bild-Marken
-     waveform, or its card onto a bar line in the Bilder list (js/formations.js). It stays strictly
-     between the marks of the marked Bilder around it, so the order never scrambles. */
+     waveform, or its card onto a bar line in the Bilder list (js/formations.js). In the list it stays
+     strictly between the marks of the marked Bilder around it; on a timeline it may go anywhere in the
+     song and moves into the order there (moveBildTo), so the order never scrambles. */
   function bildMarkMovable(idx){
     var f = state.formations[idx];
     return !!f && !(typeof isShareReadOnly === 'function' && isShareReadOnly()) && !(typeof bildLockHolder === 'function' && bildLockHolder(f.id)); // js/share.js (#2076)
@@ -100,16 +101,42 @@
     updateSyncBadge();
     if(!markerBackdrop.hidden){ renderMarkerList(); renderMarkerTimeline(); updateMarkerWarnings(); }
   }
+  // On a timeline a Bild may go anywhere in the song, just not onto the spot of another one.
+  function bildMarkFree(idx, t, shown){
+    return t >= 0 && t <= (songDur() || Infinity) && !shown.some(function(u, i){ return i !== idx && u !== null && Math.abs(u - t) < 0.01; });
+  }
+  // A Bild dragged along a timeline to t moves into the order where t falls, and every other Bild
+  // stays where it showed: the unmarked ones that would shift (they are spread between the marks,
+  // syncTimes) get that spot as their own mark.
+  function moveBildTo(idx, t){
+    var before = syncTimes(), f = state.formations[idx], shown = [];
+    state.formations.forEach(function(g, i){ if(i !== idx) shown.push({f: g, t: before[i]}); });
+    var pos = shown.findIndex(function(s){ return s.t !== null && s.t > t; });
+    if(pos < 0) pos = shown.length;
+    shown.splice(pos, 0, {f: f, t: t});
+    state.formations = shown.map(function(s){ return s.f; });
+    f.time = snapTime(t);
+    for(var round = 0; round < shown.length; round++){
+      var now = syncTimes(), pinned = false;
+      shown.forEach(function(s, i){
+        if(s.f !== f && s.t !== null && formationTime(s.f) === null && !(Math.abs(now[i] - s.t) < 0.01)){ s.f.time = snapTime(s.t); pinned = true; }
+      });
+      if(!pinned) break;
+    }
+    selectFormation(pos); // js/formations.js — saves, and list and stage show it there
+    updateSyncBadge();
+    if(!markerBackdrop.hidden){ renderMarkerList(); renderMarkerTimeline(); updateMarkerWarnings(); }
+  }
   // Pointer drag of el (a number at pctOf(time) % across) — onto the bar line or beat nearest the
   // pointer (bildSnap, js/beats.js). A press that doesn't move 4 px stays a click.
   function dragBildMark(e, el, idx, timeAt, pctOf, click){
     if(!bildMarkMovable(idx)){ click(); return; }
-    var x0 = e.clientX, t = null, label = el.textContent;
+    var x0 = e.clientX, t = null, label = el.textContent, shown = syncTimes();
     el.setPointerCapture(e.pointerId);
     function move(ev){
       if(t === null && Math.abs(ev.clientX - x0) < 4) return;
       var at = bildSnap(timeAt(ev.clientX));
-      if(!bildMarkFits(idx, at)) return;
+      if(!bildMarkFree(idx, at, shown)) return;
       t = at;
       el.classList.add('dragging');
       el.style.left = pctOf(t) + '%';
@@ -120,7 +147,7 @@
       el.removeEventListener('pointerup', end);
       el.removeEventListener('pointercancel', end);
       if(t === null){ if(ev.type === 'pointerup') click(); }
-      else if(ev.type === 'pointerup') setBildMark(idx, t);
+      else if(ev.type === 'pointerup') moveBildTo(idx, t);
       else{ updateSyncBadge(); if(!markerBackdrop.hidden) renderMarkerTimeline(); }
     }
     el.addEventListener('pointermove', move);
