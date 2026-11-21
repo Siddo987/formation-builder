@@ -1173,6 +1173,7 @@
     // While paused mid-move the markers stand between two Bilder — the cross has to sit between
     // them there too, not at the Bild's own positions.
     updatePairMidpointMarker(pausedAt && shownPosMap || currentFormation().pos);
+    updatePairRotatePivot();
     updatePairTurnUI();
     updatePairSpinUI();
     updateOrbitUI();
@@ -1344,9 +1345,11 @@
     var pos = currentFormation().pos;
     var ids = pairSelection.filter(function(id){ return pos[id]; });
     if(!ids.length) return;
-    var mx = 0, my = 0;
+    var mx = 0, my = 0, pivot = pairRotatePivotSel.value;
     ids.forEach(function(id){ mx += pos[id].x; my += pos[id].y; });
     mx /= ids.length; my /= ids.length;
+    if(pivot === 'stage'){ mx = 0; my = 0; }
+    else if(pos[pivot]){ mx = pos[pivot].x; my = pos[pivot].y; }
     var rad = deg * Math.PI / 180;
     var cos = Math.cos(rad), sin = Math.sin(rad);
     ids.forEach(function(id){
@@ -1362,6 +1365,19 @@
     saveState();
   }
 
+  // Which point „Drehen“ turns around: the middle of the selection, the stage's middle or one of the
+  // selected dancers. Rebuilt only when the selection changes, so an open list isn't torn down.
+  var pairRotatePivotSel = document.getElementById('pairRotatePivot');
+  function updatePairRotatePivot(){
+    var key = pairSelection.join(' ');
+    if(pairRotatePivotSel.dataset.key === key) return;
+    pairRotatePivotSel.dataset.key = key;
+    var keep = pairRotatePivotSel.value, opts = [['', 'um die Mitte der Auswahl'], ['stage', 'um die Bühnenmitte']];
+    pairSelection.forEach(function(id){ opts.push([id, 'um ' + markerDisplayName(id)]); });
+    pairRotatePivotSel.innerHTML = '';
+    opts.forEach(function(o){ var op = pairRotatePivotSel.appendChild(document.createElement('option')); op.value = o[0]; op.textContent = o[1]; });
+    pairRotatePivotSel.value = opts.some(function(o){ return o[0] === keep; }) ? keep : '';
+  }
   pairRotateBtn.addEventListener('click', function(){
     var deg = parseAngleInput(pairRotateAngleInput.value);
     if(deg === null){ pairRotateAngleInput.focus(); return; }

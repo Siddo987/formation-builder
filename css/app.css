@@ -605,7 +605,9 @@ body.hide-facing .dancer .rot-indicator{display:none;}
   font-size:13px;font-weight:600;color:var(--ink);
   min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:30px;
 }
-.pair-rotate-turn{display:flex;gap:4px;}
+.pair-rotate-turn{display:flex;flex-wrap:wrap;gap:4px;}
+.pair-rotate-pivot{flex:1 1 100%;min-width:0;height:var(--ctl-h);border:1px solid transparent;border-radius:var(--radius);background:var(--panel-2);padding:0 6px;font-size:12px;color:var(--ink);}
+.pair-rotate-pivot:hover{border-color:var(--line-strong);}
 .pair-rotate-input{
   flex:1;width:5.5rem;min-width:0;height:var(--ctl-h);
   border:1px solid transparent;border-radius:var(--radius);background:var(--panel-2);
