@@ -1344,26 +1344,22 @@
         card.classList.remove('dragging');
         dragSourceId = null;
         showFilmBarDrop(null);
-        var d = filmBarDropped;
+        var d = filmBarDropped, c = cardDrop;
         filmBarDropped = null;
+        showCardDrop(null);
         if(d) setBildMark(d.idx, d.t); // js/marker.js — re-renders, so the order stays as it was
-        else commitFilmstripOrder();
+        else if(c){ filmTrackEl.insertBefore(card, c.before ? c.card : c.card.nextSibling); commitFilmstripOrder(); }
       });
-      // Live-previews the reorder as you hover: moves the actual dragged card in the DOM right
-      // away (rather than waiting for drop), so the filmstrip visibly shifts around it while
-      // you're still dragging. The array itself is only reconciled once on dragend (see
-      // commitFilmstripOrder) — re-rendering mid-drag would tear out the dragged element and
-      // kill the browser's drag session.
+      // While dragging, the other cards stay put and only a line shows where the card will land;
+      // it moves there on release (commitFilmstripOrder reads the DOM order).
       card.addEventListener('dragover', function(e){
         e.preventDefault();
-        if(!dragSourceId || dragSourceId === f.id) return;
-        var dragEl = filmTrackEl.querySelector('.film-card.dragging');
-        if(!dragEl || dragEl === card) return;
+        if(!dragSourceId) return;
+        if(dragSourceId === f.id){ showCardDrop(null); return; }
         var rect = card.getBoundingClientRect();
         // The Bilder list runs top-to-bottom on desktop and left-to-right on phones.
-      var vertical = getComputedStyle(filmTrackEl).flexDirection === 'column';
-      var before = vertical ? (e.clientY - rect.top) < rect.height / 2 : (e.clientX - rect.left) < rect.width / 2;
-        filmTrackEl.insertBefore(dragEl, before ? card : card.nextSibling);
+        var vertical = getComputedStyle(filmTrackEl).flexDirection === 'column';
+        showCardDrop(card, vertical ? (e.clientY - rect.top) < rect.height / 2 : (e.clientX - rect.left) < rect.width / 2);
       });
       card.addEventListener('drop', function(e){ e.preventDefault(); });
 
@@ -1552,6 +1548,12 @@
   // of a bar means its start, the lower half its end — wherever it stays between the marked Bilder
   // around it (js/marker.js). Over the other cards it still reorders.
   var filmBarDropped = null;
+  var cardDrop = null; // where a dragged card lands on release: {card, before}
+  function showCardDrop(card, before){
+    if(cardDrop) cardDrop.card.classList.remove('drop-before', 'drop-after');
+    cardDrop = card ? {card: card, before: before} : null;
+    if(card) card.classList.add(before ? 'drop-before' : 'drop-after');
+  }
   function filmBarDropAt(e){
     var row = dragSourceId && e.target.closest && e.target.closest('.film-bar');
     if(!row) return null;
@@ -1567,7 +1569,7 @@
   filmTrackEl.addEventListener('dragover', function(e){
     var d = filmBarDropAt(e);
     showFilmBarDrop(d);
-    if(d) e.preventDefault();
+    if(d){ e.preventDefault(); showCardDrop(null); }
   });
   filmTrackEl.addEventListener('drop', function(e){
     var d = filmBarDropAt(e);
