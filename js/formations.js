@@ -1637,7 +1637,29 @@
     showFilmBarDrop(d);
     if(d){ e.preventDefault(); showCardDrop(null); }
   });
-  filmTrackEl.addEventListener('dragleave', function(e){ if(!filmTrackEl.contains(e.relatedTarget)) showCardDrop(null); });
+  filmTrackEl.addEventListener('dragleave', function(e){ if(!filmTrackEl.contains(e.relatedTarget)){ showCardDrop(null); dragScroll = 0; } });
+  // While a card or Zwischenposition is dragged: folded bars open when it is held over them a moment,
+  // and near the list's ends the list scrolls that way, the faster the closer to the edge.
+  var dragHover = null, dragHoverAt = 0, dragScroll = 0, dragScrollRaf = 0;
+  function dragScrollStep(){
+    if(!dragScroll){ dragScrollRaf = 0; return; }
+    if(getComputedStyle(filmTrackEl).flexDirection === 'column') filmTrackEl.scrollTop += dragScroll;
+    else filmTrackEl.scrollLeft += dragScroll;
+    dragScrollRaf = requestAnimationFrame(dragScrollStep);
+  }
+  filmTrackEl.addEventListener('dragover', function(e){
+    if(!dragSourceId && !betweenDragSrc && !betweenDragEl) return;
+    var fold = e.target.closest && e.target.closest('details:not([open])');
+    if(fold !== dragHover){ dragHover = fold; dragHoverAt = Date.now(); }
+    else if(fold && Date.now() - dragHoverAt > 350) fold.open = true;
+    var r = filmTrackEl.getBoundingClientRect(), vertical = getComputedStyle(filmTrackEl).flexDirection === 'column';
+    var p = vertical ? e.clientY : e.clientX, lo = vertical ? r.top : r.left, hi = vertical ? r.bottom : r.right, zone = 48;
+    dragScroll = p < lo + zone ? -Math.ceil((lo + zone - p) / 4) : p > hi - zone ? Math.ceil((p - hi + zone) / 4) : 0;
+    if(dragScroll && !dragScrollRaf) dragScrollRaf = requestAnimationFrame(dragScrollStep);
+  });
+  function stopDragScroll(){ dragScroll = 0; dragHover = null; }
+  document.addEventListener('dragend', stopDragScroll);
+  document.addEventListener('drop', stopDragScroll);
   // A card dragged onto the dock's timeline lands at that spot in the song and in the order there
   // (moveBildTo, js/marker.js); a ghost number shows where, on the bar line or beat nearest the pointer.
   // Zwischenpositionen too: one lands in whichever move that spot falls in (moveBetweenTo).
