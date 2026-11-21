@@ -909,16 +909,17 @@ body.hide-facing .dancer .rot-indicator{display:none;}
 .film-bar-add:hover{background:var(--pair);color:var(--panel);}
 .film-bar-between{display:flex;align-items:center;gap:6px;min-height:26px;padding-left:26px;font-size:12px;color:var(--pair);}
 .film-between-name{
-  flex:1;min-width:0;height:22px;padding:1px 6px;border:1px solid transparent;border-radius:4px;
+  flex:1;width:0;min-width:0;height:22px;padding:1px 6px;border:1px solid transparent;border-radius:4px;
   background:transparent;font:inherit;font-size:12px;color:var(--pair);text-overflow:ellipsis;
 }
 .film-between-name:hover{border-color:var(--line-strong);background:var(--panel);}
 .film-between-name:focus{background:var(--panel);outline:2px solid var(--pair);outline-offset:-2px;border-color:transparent;}
 .film-between-name::placeholder{color:var(--pair);opacity:.75;}
 .film-connector.has-bars > .film-between-chips,.film-connector.has-bars > .film-between-add{display:none;}
-/* Tempo und Drehungen gelten für den ganzen Weg: oben am Weg, eine Klammer über alle seine Takte (#2186) */
+/* Tempo und Drehungen je Übergang: die ab dem Bild oben am Weg, die ab einer Zwischenposition in ihrer Zeile;
+   eine Klammer über alle Takte des Wegs (#2186) */
 .film-move-head{order:-3;flex:1 0 100%;display:flex;align-items:center;gap:4px;min-height:24px;}
-.film-move-cap{margin-left:2px;font-size:11px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.film-bar-between > .film-between-speed{order:0;flex:none;}
 .film-connector.has-bars::before{
   content:"";position:absolute;top:4px;bottom:4px;left:calc(var(--cp) + var(--pv) / 2 - 18px);width:5px;
   border:2px solid var(--line-strong);border-right:0;border-radius:4px 0 0 4px;pointer-events:none;
@@ -1259,7 +1260,7 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
   .film-connector.has-bars > .film-between-chips{display:contents;}
   .film-connector.has-bars > .film-between-add{display:flex;}
   .film-move-head{display:contents;}
-  .film-move-cap,.film-connector.has-bars::before{display:none;}
+  .film-connector.has-bars::before{display:none;}
   .film-add-wrap{width:56px;height:auto;align-self:stretch;margin:0 0 0 4px;bottom:auto;right:0;box-shadow:8px 0 0 var(--panel),-6px 0 0 var(--panel);}
 
   /* Tänzerliste: Blatt von unten */

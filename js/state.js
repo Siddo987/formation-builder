@@ -302,6 +302,8 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
       if(orbits) out.orbits = orbits;
       var paths = sanitizePaths(b.paths);
       if(paths) out.paths = paths;
+      var speed = sanitizeSpeedCurve(b.speedCurve);
+      if(speed) out.speedCurve = speed;
       var note = sanitizeNote(b.note);
       if(note) out.note = note;
       return out;
@@ -485,6 +487,14 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
       var span = anchors[legIdx + 1] - anchors[legIdx];
       e = span < 1e-9 ? 1 : Math.min(1, Math.max(0, (eAll - anchors[legIdx]) / span));
     }
+    // A leg with its own Geschwindigkeitsverlauf runs by it over the leg's stretch of time. The
+    // from-Bild's applies only to the move into the very next Bild — sync playback may interpolate
+    // across Bilder without a time marker of their own.
+    var legCurve = toIdx === fromIdx + 1 ? sanitizeSpeedCurve(stops[legIdx].speedCurve) : null;
+    if(legCurve && overallT > 0 && overallT < 1){
+      var lt0 = easeInverse(anchors[legIdx]), lt1 = easeInverse(anchors[legIdx + 1]);
+      e = lt1 - lt0 < 1e-9 ? 1 : speedEase(legCurve, Math.min(1, Math.max(0, (overallT - lt0) / (lt1 - lt0))));
+    }
     var a = pts[legIdx], b = pts[legIdx + 1];
     var ZERO = {x:0, y:0, rot:0};
     // Where pos key `k` is at a stop — a Follow whose couple is closed there is on the couple's dot.
@@ -640,11 +650,14 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
     }
     return total > 0 ? done / total : t;
   }
-  // The from-Bild's curve applies to the move into the very next Bild only — same rule as its
-  // betweens, since sync playback may interpolate across Bilder without a time marker of their own.
-  function moveEase(fromIdx, toIdx, t){
-    var f = state.formations[fromIdx];
-    return speedEase(toIdx === fromIdx + 1 && f ? sanitizeSpeedCurve(f.speedCurve) : null, t);
+  // The move's clock: when its Zwischenpositionen are reached and which leg runs when. Each leg has
+  // its own Geschwindigkeitsverlauf instead (speedCurve on the stop it leaves from, the Bild or a
+  // Zwischenposition — see interpolateThroughBetweens), so the clock is always the standard profile.
+  function moveEase(fromIdx, toIdx, t){ return easeMove(t); }
+  function easeInverse(e){
+    var lo = 0, hi = 1;
+    for(var i = 0; i < 40; i++){ var mid = (lo + hi) / 2; if(easeMove(mid) < e) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
   }
   function paletteColor(i){
     if(i < PALETTE.length) return PALETTE[i];

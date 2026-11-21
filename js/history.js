@@ -86,7 +86,7 @@
       // (which between, which dancer) is joined with '::' rather than another '/'.
       m.set('bild/' + f.id + '/betweenorder', (f.betweens || []).map(function(b){ return b.id; }));
       (f.betweens || []).forEach(function(b){
-        m.set('bild/' + f.id + '/betweenmeta/' + b.id, {name: b.name || '', at: sanitizeBetweenAt(b.at), coupleTurns: sanitizeCoupleTurns(b.coupleTurns), spins: sanitizeSpins(b.spins), orbits: sanitizeOrbits(b.orbits), paths: sanitizePaths(b.paths), note: sanitizeNote(b.note)});
+        m.set('bild/' + f.id + '/betweenmeta/' + b.id, {name: b.name || '', at: sanitizeBetweenAt(b.at), coupleTurns: sanitizeCoupleTurns(b.coupleTurns), spins: sanitizeSpins(b.spins), orbits: sanitizeOrbits(b.orbits), paths: sanitizePaths(b.paths), speedCurve: sanitizeSpeedCurve(b.speedCurve), note: sanitizeNote(b.note)});
         Object.keys(b.pos || {}).forEach(function(did){
           var p = b.pos[did];
           m.set('bild/' + f.id + '/between/' + b.id + '::' + did, {x: hNum(p.x), y: hNum(p.y), rot: hNum(p.rot)});
@@ -166,6 +166,7 @@
         if(orbits) bw.orbits = orbits;
         var paths = sanitizePaths(bmeta.paths);
         if(paths) bw.paths = paths;
+        if(sanitizeSpeedCurve(bmeta.speedCurve)) bw.speedCurve = sanitizeSpeedCurve(bmeta.speedCurve);
         if(sanitizeNote(bmeta.note)) bw.note = sanitizeNote(bmeta.note);
         return bw;
       });
@@ -350,6 +351,7 @@
         if(hStable(before.spins) !== hStable(after.spins)) return where + ': Eigendrehung ab einer Zwischenposition ' + (after.spins ? 'geändert' : 'entfernt');
         if(hStable(before.orbits) !== hStable(after.orbits)) return where + ': Kreisbahn ab einer Zwischenposition ' + (after.orbits ? 'geändert' : 'entfernt');
         if(hStable(before.paths) !== hStable(after.paths)) return where + ': Weg ab einer Zwischenposition ' + (after.paths ? 'gezeichnet' : 'entfernt');
+        if(hStable(before.speedCurve) !== hStable(after.speedCurve)) return where + ': Geschwindigkeitsverlauf ab einer Zwischenposition ' + (after.speedCurve ? 'geändert' : 'zurückgesetzt');
         if((before.note || '') !== (after.note || '')) return where + ': Notiz einer Zwischenposition ' + (after.note ? 'geändert' : 'entfernt');
         return where + ': Zwischenposition geändert';
       }

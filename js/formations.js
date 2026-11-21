@@ -319,7 +319,8 @@
     var wrap = document.createElement('div');
     var next = state.formations[idx + 1];
     var turns = next ? moveTurnSummary(f) : null;
-    wrap.className = 'film-connector' + (sanitizeSpeedCurve(f.speedCurve) ? ' speed-set' : '') + (turns ? ' turn-set' : '');
+    var anySpeed = [f].concat(f.betweens || []).some(function(s){ return sanitizeSpeedCurve(s.speedCurve); });
+    wrap.className = 'film-connector' + (anySpeed ? ' speed-set' : '') + (turns ? ' turn-set' : '');
     wrap.dataset.f = idx;
 
     var chips = document.createElement('div');
@@ -369,8 +370,8 @@
     // with their + stay for phones, where the list doesn't fit (css/app.css).
     var bars = buildFilmBars(span, idx), head = wrap;
     if(bars){
-      // Tempo and Drehungen hold for the whole move, across all its Figuren: they head its bars, and a
-      // bracket beside them spans the move from Bild to Bild (#2186).
+      // Tempo and Drehungen hold per leg: those of the leg out of the Bild head its bars, each
+      // Zwischenposition's own sit on its row (buildFilmBars). A bracket spans the move's bars (#2186).
       wrap.classList.add('has-bars');
       head = wrap.appendChild(document.createElement('div'));
       head.className = 'film-move-head';
@@ -378,13 +379,9 @@
     }
     wrap.appendChild(chips);
     wrap.appendChild(addBtn);
-    head.appendChild(buildSpeedCurveButton(f, next));
-    if(turns) head.appendChild(buildCoupleTurnBadge(turns, idx));
-    if(bars){
-      var cap = head.appendChild(document.createElement('span'));
-      cap.className = 'film-move-cap';
-      cap.textContent = 'ganzer Weg bis Bild ' + (idx + 2);
-    }
+    head.appendChild(buildSpeedCurveButton(f));
+    var headTurns = bars ? moveTurnSummary(f, 0) : turns; // without the bars' rows: the whole move
+    if(headTurns) head.appendChild(buildCoupleTurnBadge(headTurns, idx, bars ? 0 : undefined));
     return wrap;
   }
 
@@ -450,6 +447,9 @@
         updatePlaybarInfo(); // the playbar's name readout also carries a Zwischenposition's own name
       });
       name.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === 'Escape'){ e.preventDefault(); name.blur(); } });
+      row.appendChild(buildSpeedCurveButton(between)); // Tempo and Drehungen of the leg out of it
+      var legTurns = moveTurnSummary(f, bIdx + 1);
+      if(legTurns) row.appendChild(buildCoupleTurnBadge(legTurns, fIdx, bIdx + 1));
       k++;
     }
     bars.forEach(function(b, n){
@@ -522,9 +522,11 @@
   // Every Drehung im Paar and Eigendrehung set anywhere on the move out of Bild `f` — on the Bild
   // itself (its first leg) or on one of its Zwischenpositionen (the leg after it) — as one line per
   // stop that has any, or null if none does.
-  function moveTurnSummary(f){
+  // leg: only the leg out of that stop (0 = the Bild, i = its Zwischenposition i).
+  function moveTurnSummary(f, leg){
     var lines = [];
     [f].concat(f.betweens || []).forEach(function(stop, i){
+      if(leg !== undefined && i !== leg) return;
       var parts = [];
       var turns = sanitizeCoupleTurns(stop.coupleTurns), spins = sanitizeSpins(stop.spins);
       if(turns) Object.keys(turns).forEach(function(k){ parts.push(markerDisplayName(k) + ' ' + roundNum(turns[k]) + '°'); });
@@ -588,22 +590,25 @@
 
   // Marks a move with a set Drehung im Paar, Eigendrehung or Kreisbahn (set in the selection bar under the
   // stage, in the Bild or in one of its Zwischenpositionen).
-  function buildCoupleTurnBadge(lines, fIdx){
-    var badge = document.createElement('button');
+  // leg: only the leg out of that stop of the move (see moveTurnSummary), else the whole move.
+  function buildCoupleTurnBadge(lines, fIdx, leg){
+    var badge = document.createElement('button'), key = fIdx + (leg === undefined ? '' : ':' + leg);
     badge.type = 'button';
     badge.className = 'film-between-turn';
     badge.dataset.f = fIdx;
     badge.setAttribute('aria-label', 'Übersicht der Drehungen');
     badge.setAttribute('aria-haspopup', 'dialog');
     badge.appendChild(svgIcon('turn', 12));
-    badge.title = 'Drehungen auf dem Weg zu „' + state.formations[fIdx + 1].name + '“ — ' + lines.join('; ') + ' (klicken für die Übersicht)';
-    if(moveTurnMismatch(fIdx)){
+    var to = leg === undefined ? state.formations[fIdx + 1].name : legToName(fIdx, leg);
+    badge.title = 'Drehungen auf dem Weg zu „' + to + '“ — ' + lines.join('; ') + ' (klicken für die Übersicht)';
+    if(moveTurnChecks(fIdx).some(function(c){ return c.actual !== c.set && (leg === undefined || c.i === leg); })){
       badge.classList.add('film-between-turn--warn');
       badge.title = 'Eine Drehung passt nicht mehr zu „' + state.formations[fIdx + 1].name + '“ — ' + badge.title;
     }
     badge.addEventListener('click', function(){
-      if(turnOverviewEl && turnOverviewEl.dataset.f === String(fIdx)){ closeTurnOverview(); return; }
-      openTurnOverview(badge, fIdx);
+      if(turnOverviewEl && turnOverviewEl.dataset.key === key){ closeTurnOverview(); return; }
+      openTurnOverview(badge, fIdx, leg);
+      turnOverviewEl.dataset.key = key;
     });
     return badge;
   }
@@ -624,17 +629,23 @@
     closeTurnOverview();
   }
   function onTurnOverviewKey(e){ if(e.key === 'Escape') closeTurnOverview(); }
-  function openTurnOverview(anchorEl, fIdx){
+  // The name of where the leg out of stop `leg` of the move out of Bild fIdx ends (0 = the Bild).
+  function legToName(fIdx, leg){
+    var b = (state.formations[fIdx].betweens || [])[leg];
+    return b ? (b.name || 'Zwischenposition ' + (leg + 1)) : state.formations[fIdx + 1].name;
+  }
+  // leg: only that leg of the move (see moveTurnSummary).
+  function openTurnOverview(anchorEl, fIdx, leg){
     closeTurnOverview();
     var f = state.formations[fIdx], next = state.formations[fIdx + 1];
-    var stops = [f].concat(f.betweens || []);
-    function toName(i){ var b = (f.betweens || [])[i]; return b ? (b.name || 'Zwischenposition ' + (i + 1)) : next.name; }
+    var stops = [f].concat(f.betweens || []).map(function(s, i){ return leg === undefined || i === leg ? s : {}; });
+    function toName(i){ return legToName(fIdx, i); }
     var checks = {};
     moveTurnChecks(fIdx).forEach(function(c){ checks[c.field + '|' + c.i + '|' + c.key] = c.actual; });
     var anyOff = false;
     function deg(v){ return roundNum(Math.abs(v)) + '°' + (v > 0 ? ' ↻' : v < 0 ? ' ↺' : ''); }
     function part(v, i, field, key){
-      var actual = checks[field + '|' + i + '|' + key], text = deg(v) + (stops.length > 1 ? ' bis „' + toName(i) + '“' : '');
+      var actual = checks[field + '|' + i + '|' + key], text = deg(v) + (stops.length > 1 && leg === undefined ? ' bis „' + toName(i) + '“' : '');
       if(actual === undefined || actual === v) return text;
       anyOff = true;
       return text + ' ⚠ tatsächlich ' + deg(actual);
@@ -644,9 +655,10 @@
     pop.className = 'between-rename-popover turn-overview';
     pop.dataset.f = fIdx;
     pop.setAttribute('role', 'dialog');
-    pop.setAttribute('aria-label', 'Drehungen bis „' + next.name + '“');
+    var heading = 'Drehungen bis „' + (leg === undefined ? next.name : toName(leg)) + '“';
+    pop.setAttribute('aria-label', heading);
     var head = document.createElement('h4');
-    head.textContent = 'Drehungen bis „' + next.name + '“';
+    head.textContent = heading;
     pop.appendChild(head);
     function section(title, rows){
       if(!rows.length) return;
@@ -696,8 +708,9 @@
   // Opens the Geschwindigkeitsverlauf graph for the move out of this Bild (see speedEase in
   // state.js). Like the "+", it only shows on hover while the move uses the standard profile;
   // once a curve is drawn it stays visible, highlighted, so the gap shows that it's not standard.
-  function buildSpeedCurveButton(f, next){
-    var custom = !!sanitizeSpeedCurve(f.speedCurve);
+  // The Geschwindigkeitsverlauf of one leg: out of `stop`, a Bild or a Zwischenposition, to the next stop.
+  function buildSpeedCurveButton(f){
+    var custom = !!sanitizeSpeedCurve(f.speedCurve), leg = legById(f.id);
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'film-between-speed' + (custom ? ' custom' : '');
@@ -705,7 +718,7 @@
     btn.setAttribute('aria-label', 'Geschwindigkeitsverlauf');
     btn.setAttribute('aria-haspopup', 'dialog');
     btn.appendChild(svgIcon('speed', 14));
-    btn.title = 'Geschwindigkeitsverlauf auf dem Weg zu „' + (next ? next.name : '?') + '“ — '
+    btn.title = 'Geschwindigkeitsverlauf auf dem Weg zu „' + (leg ? leg.to : '?') + '“ — '
       + (custom ? 'eigener Verlauf' : 'Standard') + ' (klicken zum Bearbeiten)';
     btn.addEventListener('click', function(){
       if(speedPopover && speedPopover.fid === f.id){ closeSpeedCurvePopover(); return; }
@@ -727,6 +740,17 @@
     {label: 'Abbremsen', curve: [1, 0.85, 0.6, 0.35, 0.1]}
   ];
   var speedPopover = null;
+  // A stop of some move — a Bild or one of its Zwischenpositionen — by id, with the names of both
+  // ends of the leg out of it; null when nothing follows it.
+  function legById(id){
+    for(var i = 0; i + 1 < state.formations.length; i++){
+      var f = state.formations[i], stops = [f].concat(f.betweens || []);
+      for(var k = 0; k < stops.length; k++) if(stops[k].id === id){
+        return {stop: stops[k], from: k ? stops[k].name || 'Zwischenposition ' + k : f.name, to: legToName(i, k)};
+      }
+    }
+    return null;
+  }
   function closeSpeedCurvePopover(){
     if(!speedPopover) return;
     document.removeEventListener('pointerdown', speedPopover.onOutside, true);
@@ -736,8 +760,8 @@
   }
   function openSpeedCurvePopover(anchorEl, fid){
     closeSpeedCurvePopover();
-    function bild(){ return state.formations.find(function(ff){ return ff.id === fid; }); }
-    function nextBild(){ var i = state.formations.indexOf(bild()); return i >= 0 ? state.formations[i + 1] : null; }
+    function bild(){ var l = legById(fid); return l ? l.stop : null; } // the stop the leg leaves from
+    function nextBild(){ return legById(fid); }
     if(!bild() || !nextBild()) return;
 
     var W = 240, H = 120, PAD = 8, n = SPEED_SAMPLES;
@@ -815,7 +839,7 @@
       var f = bild(), nx = nextBild();
       if(!f || !nx){ closeSpeedCurvePopover(); return; }
       var custom = !!sanitizeSpeedCurve(f.speedCurve), c = shown();
-      title.textContent = '„' + f.name + '“ → „' + nx.name + '“';
+      title.textContent = '„' + nx.from + '“ → „' + nx.to + '“';
       pop.classList.toggle('custom', custom);
       var pts = c.map(function(v, i){ return px(i).toFixed(1) + ',' + py(v).toFixed(1); });
       line.setAttribute('d', 'M' + pts.join('L'));

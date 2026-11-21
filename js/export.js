@@ -134,6 +134,7 @@
           if(orbits) out.orbits = orbits;
           var paths = sanitizePaths(b.paths);
           if(paths) out.paths = paths;
+          if(sanitizeSpeedCurve(b.speedCurve)) out.speedCurve = sanitizeSpeedCurve(b.speedCurve);
           if(sanitizeNote(b.note)) out.note = sanitizeNote(b.note);
           return out;
         });
