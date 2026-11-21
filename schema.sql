@@ -125,7 +125,7 @@ CREATE TABLE IF NOT EXISTS figures (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- A handful of starter Figuren so the catalog isn't empty out of the box — edit, remove, or add
--- more directly in the table (or via /admin once ADMIN_PASSWORD is set, see .env.example).
+-- more directly in the table.
 -- `transform_json` shape is documented in api/figures.php.
 INSERT INTO figures (id, name, description, transform_json, sort_order) VALUES
   ('fig-90-rechts', '90° im Uhrzeigersinn', 'Dreht die Auswahl (oder alle) 90° um die Bühnenmitte.',
