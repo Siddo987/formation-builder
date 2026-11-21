@@ -1359,10 +1359,12 @@
         card.classList.remove('dragging');
         dragSourceId = null;
         showFilmBarDrop(null);
-        var d = filmBarDropped, c = cardDrop;
-        filmBarDropped = null;
+        var d = filmBarDropped, c = cardDrop, s = scrubDropped;
+        filmBarDropped = scrubDropped = null;
         showCardDrop(null);
-        if(d) setBildMark(d.idx, d.t); // js/marker.js — re-renders, so the order stays as it was
+        showScrubDrop(null);
+        if(s) moveBildTo(s.idx, s.t); // js/marker.js — onto the dock's timeline
+        else if(d) setBildMark(d.idx, d.t); // js/marker.js — re-renders, so the order stays as it was
         else if(c){ filmTrackEl.insertBefore(card, c.before ? c.card : c.card.nextSibling); commitFilmstripOrder(); }
       });
       // While dragging, the other cards stay put and only a line shows where the card will land;
@@ -1585,6 +1587,34 @@
     var d = filmBarDropAt(e);
     showFilmBarDrop(d);
     if(d){ e.preventDefault(); showCardDrop(null); }
+  });
+  filmTrackEl.addEventListener('dragleave', function(e){ if(!filmTrackEl.contains(e.relatedTarget)) showCardDrop(null); });
+  // A card dragged onto the dock's timeline lands at that spot in the song and in the order there
+  // (moveBildTo, js/marker.js); a ghost number shows where, on the bar line or beat nearest the pointer.
+  var scrubGhost = null, scrubDropped = null; // playScrubEl: js/state.js
+  function scrubDropAt(e){
+    var idx = dragSourceId ? state.formations.findIndex(function(f){ return f.id === dragSourceId; }) : -1;
+    if(idx < 0 || !isSyncActive() || !songDurationSec() || !bildMarkMovable(idx)) return null;
+    var r = scrubTicksEl.getBoundingClientRect(), t = bildSnap(dockTimeAt((e.clientX - r.left) / r.width));
+    return bildMarkFree(idx, t, syncTimes()) ? {idx: idx, t: t} : null;
+  }
+  function showScrubDrop(d){
+    if(!d){ if(scrubGhost) scrubGhost.remove(); scrubGhost = null; return; }
+    if(!scrubGhost || !scrubGhost.isConnected) scrubGhost = scrubTicksEl.appendChild(document.createElement('span'));
+    scrubGhost.className = 'dragging';
+    scrubGhost.style.left = dockPct(d.t) + '%';
+    scrubGhost.textContent = (d.idx + 1) + ' · ' + (barLineLabel(d.t) || formatTime(d.t, 2));
+  }
+  playScrubEl.addEventListener('dragover', function(e){
+    var d = scrubDropAt(e);
+    showScrubDrop(d);
+    if(d){ e.preventDefault(); showCardDrop(null); }
+  });
+  playScrubEl.addEventListener('dragleave', function(e){ if(!playScrubEl.contains(e.relatedTarget)) showScrubDrop(null); });
+  playScrubEl.addEventListener('drop', function(e){
+    var d = scrubDropAt(e);
+    showScrubDrop(null);
+    if(d){ e.preventDefault(); scrubDropped = d; }
   });
   filmTrackEl.addEventListener('drop', function(e){
     var d = filmBarDropAt(e);
