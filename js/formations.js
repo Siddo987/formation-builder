@@ -1459,12 +1459,15 @@
     });
   }
 
-  // Where a new Bild goes: to the end — or, paused in the middle of a move (pausedMidMove,
+  // Where a new Bild goes: right after the selected one (at the end only when the last is selected),
+  // as a standstill at the start of its move, so the move's Zwischenpositionen and Drehungen go on with
+  // the new Bild — or, paused in the middle of a move (pausedMidMove,
   // js/playback.js), right there between its two Bilder (#2031). The Zwischenpositionen of that
   // move after the spot, and the rest of a Drehung on the leg it splits, move on with the new
   // Bild; with a song in sync it gets that spot in the song as its time marker, and the two Bilder
   // around it keep theirs, so nothing else in the song shifts.
   function placeNewBild(f, paused){
+    if(!paused && state.activeIndex < state.formations.length - 1) paused = {fromIdx: state.activeIndex, t: 0};
     if(!paused){
       state.formations.push(f);
       state.activeIndex = state.formations.length - 1;
