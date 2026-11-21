@@ -883,8 +883,9 @@ body.hide-facing .dancer .rot-indicator{display:none;}
 .film-bar.drop-before{box-shadow:inset 0 2px 0 var(--primary);}
 .film-bar.drop-after{box-shadow:inset 0 -2px 0 var(--primary);}
 .film-bars-edge{flex:none;padding:2px 0 2px calc(var(--cp) + 1px + var(--pv) / 2 - 10px);}
-.film-bars-edge > summary{padding:4px 0 4px 6px;font-size:11px;color:var(--ink-3);cursor:pointer;}
-.film-bars-edge > summary:hover{color:var(--ink-2);}
+.film-bars-edge > summary,.film-bars-gap > summary{padding:4px 0 4px 6px;font-size:11px;color:var(--ink-3);cursor:pointer;}
+.film-bars-edge > summary:hover,.film-bars-gap > summary:hover{color:var(--ink-2);}
+.film-bars-gap > summary{padding-left:26px;}
 .film-bar{position:relative;display:flex;align-items:center;gap:6px;min-height:24px;}
 .film-bar-n{flex:none;width:20px;text-align:right;font-size:11px;font-variant-numeric:tabular-nums;color:var(--ink-3);}
 .film-bar-fig{

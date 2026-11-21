@@ -412,6 +412,7 @@
   // The bars of span with their Figur fields, or null without bars there. In a move (fIdx: the Bild
   // it leaves from) its Zwischenpositionen sit between the bars, where they are reached, and a + on
   // each bar line inside it adds one there. Enter goes to the next bar's field (Shift: back).
+  var filmGapOpen = {}; // folded runs of bars without a Figur, by their first bar's time
   function buildFilmBars(span, fIdx){
     var bars = span ? barsBetween(span[0], span[1]) : []; // js/beats.js
     if(!bars.length) return null;
@@ -459,10 +460,24 @@
         if(e.key !== 'Enter' || e.altKey || e.ctrlKey || e.metaKey) return;
         e.preventDefault();
         var all = filmTrackEl.querySelectorAll('.film-bar-fig'), to = all[Array.prototype.indexOf.call(all, inp) + (e.shiftKey ? -1 : 1)];
-        if(to) to.focus();
+        if(to){ if(to.closest('details')) to.closest('details').open = true; to.focus(); }
       });
     });
     while(k < reached.length) betweenRow();
+    // In a move, more than 3 bars in a row without a Figur fold into one line that opens on a click.
+    var run = [];
+    if(f) Array.prototype.slice.call(list.children).concat([null]).forEach(function(row){
+      if(row && row.classList.contains('film-bar') && !row.querySelector('.film-bar-fig').value){ run.push(row); return; }
+      if(run.length > 3){
+        var key = run[0].dataset.t, gap = list.insertBefore(document.createElement('details'), run[0]);
+        gap.className = 'film-bars-gap';
+        gap.open = !!filmGapOpen[key];
+        gap.addEventListener('toggle', function(){ filmGapOpen[key] = gap.open; });
+        gap.appendChild(document.createElement('summary')).textContent = run.length + ' Takte ohne Figur';
+        run.forEach(function(r){ gap.appendChild(r); });
+      }
+      run = [];
+    });
     return list;
   }
   // Before the first Bild and after the last nobody dances: those bars stay folded into one line (#2190).
