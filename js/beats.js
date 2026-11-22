@@ -542,6 +542,7 @@
   var playbarBarEl = document.getElementById('playbarBar'), playbarBarShown = null, playTimeEl = document.getElementById('playTime');
   function updatePlaybarBar(){
     var b = null, dur = songDur(), t = dur ? (!songAudioEl.paused ? heardSongTime() : pausedAt ? pausedAt.songTime : playbackStartTime()) : 0; // js/playback.js
+    if(typeof ablaufNow === 'function') ablaufNow(dur && state.music ? t : null); // the phone's Ablauf list follows (js/phone.js)
     playTimeEl.hidden = !dur;
     if(dur) playTimeEl.innerHTML = formatTime(Math.max(0, t), 2) + ' <span>/ ' + formatTime(dur) + '</span>';
     if(state.music && dur) b = barAt(t);

@@ -22,13 +22,13 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
      purely on the URL) — bump this on every deploy that touches css/ or js/ so browsers/CDN
      fetch the new bytes immediately instead of serving stale ones for up to 4h. index.html
      itself is never edge-cached (cf-cache-status: DYNAMIC), so this always reaches clients. -->
-<link rel="stylesheet" href="css/app.css?v=91">
-<link rel="stylesheet" href="css/dialogs.css?v=91">
+<link rel="stylesheet" href="css/app.css?v=95">
+<link rel="stylesheet" href="css/dialogs.css?v=95">
 </head>
 <body>
 
 <div class="readonly-banner" id="readonlyBanner" hidden>
-  👁 Nur-Ansehen-Link<span class="readonly-more"> — Änderungen anderer erscheinen hier live, deine eigenen werden nicht gespeichert.</span>
+  <svg class="ico readonly-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>Nur-Ansehen-Link<span class="readonly-more"> — Änderungen anderer erscheinen hier live, deine eigenen werden nicht gespeichert.</span>
 </div>
 
 <div class="save-error-banner" id="saveErrorBanner" role="alert" hidden>
@@ -46,9 +46,10 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
       <div class="project-name-field">
         <input type="text" class="project-name" id="projectNameInput" placeholder="Name der Choreo" maxlength="60" aria-label="Name der Choreo (wird auch als Dateiname verwendet)">
       </div>
+      <button class="ws-switch phone-only" id="wsSwitchBtn" type="button" aria-expanded="false" aria-controls="wsTabs"><span id="wsSwitchLabel">Choreo</span><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button>
     </div>
 
-    <nav class="ws-tabs" aria-label="Arbeitsbereiche">
+    <nav class="ws-tabs" id="wsTabs" aria-label="Arbeitsbereiche">
       <button class="ws-tab" id="wsChoreoTab" type="button" data-ws="choreo" aria-current="page">Choreo</button>
       <button class="ws-tab" id="wsMusikTab" type="button" data-ws="musik">Musik</button>
       <button class="ws-tab" id="exportBtn" type="button" data-ws="teilen">Teilen &amp; Export</button>
@@ -75,6 +76,15 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
       <button class="btn-icon" id="accountBtn" type="button" aria-haspopup="dialog" aria-label="Konto &amp; Choreos" title="Konto &amp; Choreos">
         <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
       </button>
+      <button class="btn-icon phone-only" id="tbMoreBtn" type="button" aria-expanded="false" aria-controls="tbMenu" aria-label="Mehr: Verlauf, Choreos, Konto, Bedienung">
+        <svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
+      </button>
+    </div>
+    <div class="tb-menu" id="tbMenu" hidden>
+      <button type="button" data-proxy="historyBtn">Verlauf</button>
+      <button type="button" data-proxy="importBtn">Choreos öffnen oder neu anlegen</button>
+      <button type="button" data-proxy="accountBtn">Konto</button>
+      <button type="button" data-proxy="helpBtn">Bedienung und Gesten</button>
     </div>
   </header>
 
@@ -87,6 +97,7 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
       </div>
       <section class="filmstrip-area" id="sideBilder" role="tabpanel" aria-labelledby="sideBilderTab">
         <div class="film-track" id="filmTrack"></div>
+        <div class="ablauf-now" aria-hidden="true"></div>
       </section>
       <section class="roster" id="rosterDrawer" role="tabpanel" aria-labelledby="sideTaenzerTab">
         <div class="roster-header">
@@ -114,9 +125,9 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
           <select id="layoutSelect" title="Nur ein Hilfsbild zum Ausrichten – überschreibt keine Positionen. Positionen relativ zueinander — auf der Bühne per Ziehen verschieben, rechts drehen und Größe ändern. Punkt antippen fixiert ihn: Ziehen eines anderen Punkts dreht und skaliert dann um ihn."><option value="">— Vorlage einblenden —</option></select>
           <span class="layout-rotate-field" id="layoutRotateField" hidden><input type="number" id="layoutRotateInput" class="coord-input" value="0" step="5" aria-label="Drehung der Vorlage in Grad">°<input type="number" id="layoutScaleInput" class="coord-input" value="100" step="10" min="10" aria-label="Größe der Vorlage in Prozent" title="Größe der Vorlage">%</span>
         </label>
-        <label class="tool-toggle" title="Die Wege vom gewählten Bild zum nächsten, mit Zwischenpositionen und Drehungen. Nur auf diesem Gerät."><input type="checkbox" id="pathsToggle"><span>Wege</span></label>
-        <label class="tool-toggle" title="Markiert rot, wo sich zwei Punkte unterwegs näher als etwa 1 Rasterfeld kommen – und näher als in den Bildern, in denen sie gestellt sind. Nur auf diesem Gerät."><input type="checkbox" id="clashToggle"><span>Abstände prüfen</span></label>
-        <label class="tool-toggle" title="Den Weg eines Punkts zum nächsten Bild oder zur nächsten Zwischenposition zeichnen: vom Punkt aus ziehen. Das Ende läuft immer in seinen Platz dort."><input type="checkbox" id="pathDrawToggle"><span>Weg zeichnen</span></label>
+        <label class="tool-toggle" title="Die Wege vom gewählten Bild zum nächsten, mit Zwischenpositionen und Drehungen. Nur auf diesem Gerät."><input type="checkbox" id="pathsToggle"><svg class="ico tool-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg><span>Wege</span></label>
+        <label class="tool-toggle" title="Markiert rot, wo sich zwei Punkte unterwegs näher als etwa 1 Rasterfeld kommen – und näher als in den Bildern, in denen sie gestellt sind. Nur auf diesem Gerät."><input type="checkbox" id="clashToggle"><svg class="ico tool-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/></svg><span>Abstände prüfen</span></label>
+        <label class="tool-toggle" title="Den Weg eines Punkts zum nächsten Bild oder zur nächsten Zwischenposition zeichnen: vom Punkt aus ziehen. Das Ende läuft immer in seinen Platz dort."><input type="checkbox" id="pathDrawToggle"><svg class="ico tool-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></svg><span>Weg zeichnen</span></label>
         <select class="tool-select" id="pathDrawMode" aria-label="Werkzeug zum Wege zeichnen" hidden>
           <option value="hand">von Hand</option>
           <option value="bogen">Bogen</option>
@@ -222,10 +233,11 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
           <button class="btn-ghost" id="dockZoomOutBtn" type="button" title="Zeitleiste verkleinern (auch Mausrad über der Zeitleiste)" aria-label="Zeitleiste verkleinern" hidden>−</button>
           <button class="btn-ghost" id="dockZoomInBtn" type="button" title="Zeitleiste vergrößern (auch Mausrad über der Zeitleiste)" aria-label="Zeitleiste vergrößern" hidden>+</button>
         </div>
-        <div class="tempo-control">
-          <button class="btn-ghost tempo-step" id="tempoDownBtn" type="button" aria-label="Langsamer" title="Langsamer">−</button>
+        <button class="btn-ghost tempo-chip phone-only" id="tempoChipBtn" type="button" aria-expanded="false" aria-controls="tempoControl" aria-label="Tempo ändern">1,00×</button>
+        <div class="tempo-control" id="tempoControl">
+          <button class="btn-ghost tempo-step" id="tempoDownBtn" type="button" aria-label="Langsamer" title="Langsamer"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg></button>
           <label class="caption tempo-caption"><span class="tempo-word">Tempo </span><input type="text" id="tempoInput" class="tempo-input" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Tempo als Zahl"><span id="tempoUnit">Bilder/s</span></label>
-          <button class="btn-ghost tempo-step" id="tempoUpBtn" type="button" aria-label="Schneller" title="Schneller">+</button>
+          <button class="btn-ghost tempo-step" id="tempoUpBtn" type="button" aria-label="Schneller" title="Schneller"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></button>
           <input type="range" id="tempoSlider" min="0" max="100" value="50" aria-label="Abspieltempo">
         </div>
       </div>
@@ -371,7 +383,7 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
                 </div>
                 <div class="marker-timeline-flags" id="markerTimelineFlags"></div>
               </div>
-              <p class="settings-hint">Klick in die Zeitleiste springt an die Stelle. Nummerierte Fähnchen sind gesetzte Marken – zum Verschieben ziehen. − und + (oder das Mausrad über der Zeitleiste) zoomen an die Stelle, seitlich wischen oder Shift + Mausrad verschiebt. Ein Bild sitzt immer auf einer Taktgrenze („T. 12|13“: zwischen Takt 12 und 13), außerhalb der Takte auf einem Schlag – auch „Jetzt“ und eine getippte Zeit rasten dort ein, − / + rücken von Taktgrenze zu Taktgrenze. Bei einer Zwischenposition rückt − / + um 0,01 s.</p>
+              <p class="settings-hint"><span class="hint-mouse">Klick in die Zeitleiste springt an die Stelle. Nummerierte Fähnchen sind gesetzte Marken – zum Verschieben ziehen. − und + (oder das Mausrad über der Zeitleiste) zoomen an die Stelle, seitlich wischen oder Shift + Mausrad verschiebt.</span><span class="hint-touch">Tippen in die Zeitleiste springt an die Stelle. Nummerierte Fähnchen sind gesetzte Marken – zum Verschieben ziehen. − und + zoomen an die Stelle, seitlich wischen verschiebt.</span> Ein Bild sitzt immer auf einer Taktgrenze („T. 12|13“: zwischen Takt 12 und 13), außerhalb der Takte auf einem Schlag – auch „Jetzt“ und eine getippte Zeit rasten dort ein, − / + rücken von Taktgrenze zu Taktgrenze. Bei einer Zwischenposition rückt − / + um 0,01 s.</p>
             </section>
 
             <section class="settings-section">
@@ -1107,22 +1119,23 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
 
 <div id="stepsPrintArea" aria-hidden="true"></div>
 
-<script src="js/state.js?v=91"></script>
-<script src="js/stage.js?v=91"></script>
-<script src="js/roster.js?v=91"></script>
-<script src="js/formations.js?v=91"></script>
-<script src="js/playback.js?v=91"></script>
-<script src="js/marker.js?v=91"></script>
-<script src="js/beats.js?v=91"></script>
-<script src="js/music.js?v=91"></script>
-<script src="js/export.js?v=91"></script>
-<script src="js/videolayout.js?v=91"></script>
-<script src="js/history.js?v=91"></script>
-<script src="js/share.js?v=91"></script>
-<script src="js/videos.js?v=91"></script>
-<script src="js/steps.js?v=91"></script>
-<script src="js/dancerview.js?v=91"></script>
-<script src="js/main.js?v=91"></script>
+<script src="js/state.js?v=95"></script>
+<script src="js/stage.js?v=95"></script>
+<script src="js/roster.js?v=95"></script>
+<script src="js/formations.js?v=95"></script>
+<script src="js/playback.js?v=95"></script>
+<script src="js/marker.js?v=95"></script>
+<script src="js/beats.js?v=95"></script>
+<script src="js/music.js?v=95"></script>
+<script src="js/export.js?v=95"></script>
+<script src="js/videolayout.js?v=95"></script>
+<script src="js/history.js?v=95"></script>
+<script src="js/share.js?v=95"></script>
+<script src="js/videos.js?v=95"></script>
+<script src="js/steps.js?v=95"></script>
+<script src="js/dancerview.js?v=95"></script>
+<script src="js/main.js?v=95"></script>
+<script src="js/phone.js?v=95"></script>
 
 </body>
 </html>

@@ -480,6 +480,9 @@
       inp.dataset.t = b.t;
       inp.setAttribute('aria-label', 'Figur in Takt ' + b.n + ' von ' + secTitle(b.sec)); // js/beats.js
       inp.addEventListener('input', function(){ setBarText('figures', inp.value, b.t); });
+      var ph = row.appendChild(document.createElement('span')); // the Phrasierung, a column on the phone (css/app.css)
+      ph.className = 'film-bar-p';
+      ph.textContent = b.p || '';
       inp.addEventListener('keydown', function(e){
         if(e.key !== 'Enter' || e.altKey || e.ctrlKey || e.metaKey) return;
         e.preventDefault();
@@ -1397,8 +1400,9 @@
   function updateFilmMarks(){
     if(filmBarsKey(filmBarSpans()) !== filmBarsShown) renderFilmstrip();
     else Array.prototype.forEach.call(filmTrackEl.querySelectorAll('.film-bar-fig'), function(inp){
-      var b = inp === document.activeElement ? null : barOf(+inp.dataset.t);
+      var b = inp === document.activeElement ? null : barOf(+inp.dataset.t), ph = inp.nextElementSibling;
       if(b && inp.value !== b.f) inp.value = b.f;
+      if(b && ph && ph.textContent !== (b.p || '')) ph.textContent = b.p || '';
     });
     Array.prototype.forEach.call(filmTrackEl.querySelectorAll('.film-card'), function(card, i){
       var f = state.formations[i], t = f ? formationTime(f) : null, el = card.querySelector('.film-mark');

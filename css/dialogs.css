@@ -420,8 +420,24 @@ button.video-chip:hover{border-color:var(--line-strong);}
   :is(.modal,.view) :is(input[type="text"],input[type="password"],input[type="number"],input[type="search"],select){height:38px;font-size:16px;}
   :is(.modal,.view) .btn-ghost{height:38px;}
   .view .modal-body{padding:12px;}
-  .marker-row{flex-wrap:wrap;}
+  .marker-row{flex-wrap:wrap;row-gap:6px;padding:8px 6px;}
+  .marker-name{flex-basis:calc(100% - 40px);font-size:15px;white-space:normal;} /* der Name bekommt seine Zeile, die Knöpfe darunter */
+  .marker-row > .marker-time-input{margin-left:30px;}
   .marker-bar{order:1;flex-basis:100%;padding-left:30px;} /* own line under the name, which keeps its room */
+  /* Fähnchen in zwei Höhen, nach Platz verteilt (js/phone.js); ohne Platz bleibt nur der Strich */
+  .marker-timeline{height:76px;}
+  .timeline-flag{height:20px;min-width:22px;font-size:12px;line-height:18px;}
+  .timeline-flag::after{top:19px;height:54px;}
+  .timeline-flag.row2{top:26px;}
+  .timeline-flag.row2::after{height:28px;}
+  .timeline-flag.mute{min-width:0;width:10px;padding:0;border-color:transparent;background:none;color:transparent;}
+  .timeline-flag.mute::after{top:0;height:73px;}
+  /* Export-Arten als eine gruppierte Liste statt Karten in der Karte */
+  .export-formats{grid-template-columns:1fr;gap:0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;}
+  .export-format{border:none;border-radius:0;}
+  .export-format + .export-format{border-top:1px solid var(--line);}
+  .export-format strong{font-size:15px;}
+  .export-format > span:last-child{font-size:13px;}
 }
 
 /* ---- Schritte-PDF (Druckansicht) ---- */

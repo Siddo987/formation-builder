@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-18T22:50:06+00:00",
-  "title": "Design System: Aufstellung",
+  "generatedAt": "2026-11-22T16:51:09+00:00",
+  "title": "Design System: RWKREATOR",
   "extensions": {
     "colorMeta": {
       "canvas-grey": {
@@ -494,13 +494,21 @@
       }
     },
     "typographyMeta": {
+      "page-switch": {
+        "displayName": "Page Switch",
+        "purpose": "Phone header page switch (\"Choreo ▾\"); phone only."
+      },
+      "phone-row": {
+        "displayName": "Phone Row",
+        "purpose": "Figure and move names in the phone Ablauf, dock play time, focused phone inputs (16px stops iOS zoom)."
+      },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Running play time in the dock; phone-size titles and menu rows."
+        "purpose": "Desktop play time; tempo chip and phone menu rows."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Project name, dialog and sheet titles, live Bild name, selection label."
+        "purpose": "Project name, dialog and sheet titles, live Bild name, selection label, sticky Abschnitt headers."
       },
       "body": {
         "displayName": "Body",
@@ -508,7 +516,7 @@
       },
       "control": {
         "displayName": "Control",
-        "purpose": "Buttons, inputs, selects, list rows, names."
+        "purpose": "Buttons, inputs, selects, list rows, names; phone choreo name and the dock's Takt line."
       },
       "label": {
         "displayName": "Label",
@@ -516,7 +524,7 @@
       },
       "micro": {
         "displayName": "Micro",
-        "purpose": "Timeline flags, chip numbers, step badges."
+        "purpose": "Timeline flags, chip numbers, step badges, phone room labels."
       }
     },
     "washes": [
@@ -525,6 +533,12 @@
         "light": "rgba(13,153,255,.12)",
         "dark": "rgba(13,153,255,.2)",
         "purpose": "Selected rows, active Bild, pressed toggles, played timeline."
+      },
+      {
+        "name": "now-row-tint",
+        "light": "color-mix(in srgb,#0d99ff 7%,transparent)",
+        "dark": "color-mix(in srgb,#0d99ff 7%,transparent)",
+        "purpose": "The bar on the Jetzt line in the phone Ablauf; lighter than the selection wash."
       },
       {
         "name": "pair-wash",
@@ -556,6 +570,11 @@
         "name": "float",
         "value": "0 10px 30px -8px var(--shadow), 0 0 0 .5px var(--shadow)",
         "purpose": "Menus, popovers, floating selection bar."
+      },
+      {
+        "name": "phone-menu",
+        "value": "0 12px 32px -8px var(--shadow)",
+        "purpose": "Phone page menu, Mehr menu and tempo popover (with a 1px hairline border)."
       },
       {
         "name": "dialog",
@@ -590,6 +609,11 @@
         "purpose": "All hover, press, selection and focus changes on background, border, colour, opacity, box-shadow."
       },
       {
+        "name": "chevron-turn",
+        "value": "150ms ease-out (transform: rotate 180deg)",
+        "purpose": "Page switch chevron while its menu is open."
+      },
+      {
         "name": "sheet",
         "value": "200ms ease-out (transform)",
         "purpose": "Phone dancer-list sheet sliding in and out."
@@ -603,6 +627,11 @@
         "name": "reduced-motion",
         "value": "prefers-reduced-motion: reduce → durations .001ms",
         "purpose": "Everything collapses to instant."
+      },
+      {
+        "name": "ablauf-roll",
+        "value": "follows playback, no easing curve",
+        "purpose": "The phone Ablauf steps under the fixed Jetzt line bar by bar while playing; paused, scrolling scrubs and settles the bar under the line."
       }
     ],
     "breakpoints": [
@@ -629,7 +658,12 @@
       {
         "name": "phone",
         "value": "(max-width:899.98px) and (orientation:portrait), (max-width:599.98px)",
-        "purpose": "Restacked editor, bottom sheets, 34px controls."
+        "purpose": "Phone layout: one-row 52px header with page switch and Mehr, scrolling 34px tool chips, fixed-height stage, Ablauf with fixed Jetzt line, one-row dock with 48px play and tempo chip."
+      },
+      {
+        "name": "phone-short",
+        "value": "(max-width:899.98px) and (orientation:portrait) and (max-height:700px)",
+        "purpose": "Stage min(34dvh,100vw), Jetzt line at 84px."
       },
       {
         "name": "dialog-sheet",
@@ -649,6 +683,17 @@
         "JetBrains Mono"
       ],
       "note": "Inter is a sanctioned exception in .impeccable/config.json; Manrope and JetBrains Mono are drawn only by the video export canvas."
+    },
+    "phoneLayout": {
+      "header": "52px + safe-area-inset-top",
+      "toolChip": "34px",
+      "stage": "min(40dvh,100vw); min(34dvh,100vw) under 700px tall",
+      "selectionBar": "50px, only with a selection",
+      "nowLine": "--now 92px (84px short), 2px Selection Blue",
+      "barRow": "min 32px; number column 24px; rhythm column min 3.6em",
+      "dock": "56px row + safe-area-inset-bottom; play 48px; tempo chip 40px",
+      "edgeFade": "mask-image linear-gradient, last 28px",
+      "sheetMax": "78dvh (dancer list), 92dvh (dialogs)"
     }
   },
   "components": [
@@ -708,13 +753,6 @@
       "css": ".ds-card{font-family:'Inter',system-ui,sans-serif;width:340px;background:var(--panel,#fff);border:1px solid var(--line,#e6e6e6);border-radius:8px;color:var(--ink,#1e1e1e);} .ds-card-h{display:flex;align-items:center;min-height:44px;padding:0 16px;border-bottom:1px solid var(--line,#e6e6e6);font-size:13px;font-weight:600;} .ds-card-b{padding:16px;} .ds-card-b h3{margin:0 0 8px;font-size:11px;font-weight:600;} .ds-card-b p{margin:0;font-size:12px;line-height:1.45;color:var(--ink-3,#6e6e6e);}"
     },
     {
-      "name": "Move Chip",
-      "kind": "chip",
-      "description": "Zwischenposition chip between two Bilder, Pair Green; solid when active.",
-      "html": "<button class=\"ds-chip\">1</button><button class=\"ds-chip is-active\">2</button>",
-      "css": ".ds-chip{font-family:'Inter',system-ui,sans-serif;width:20px;height:20px;margin-right:6px;border:1.5px solid var(--pair,#0a7f63);border-radius:4px;background:var(--pair-wash,rgba(10,127,99,.10));color:var(--pair,#0a7f63);font-size:10px;font-weight:600;cursor:pointer;transition:background .15s ease-out,color .15s ease-out;} .ds-chip:hover{background:var(--pair,#0a7f63);color:var(--panel,#fff);} .ds-chip.is-active{background:var(--pair,#0a7f63);color:var(--panel,#fff);box-shadow:0 0 0 2px var(--panel,#fff),0 0 0 4px var(--pair,#0a7f63);}"
-    },
-    {
       "name": "Bild Row",
       "kind": "custom",
       "description": "A Bild in the side list, like a layer: floor preview, number, name, mark; current Bild in the selection wash.",
@@ -728,23 +766,56 @@
       "description": "A dancer on the floor: palette colour, white rim and initials; selection adds a floor-gap ring in blue.",
       "html": "<div class=\"ds-floor\"><span class=\"ds-dancer\" style=\"background:#e0a336\">1</span><span class=\"ds-dancer is-sel\" style=\"background:#8d79d1\">3</span></div>",
       "css": ".ds-floor{font-family:'Inter',system-ui,sans-serif;display:flex;gap:24px;padding:20px;background:var(--floor,#fff);box-shadow:0 0 0 1px var(--stage-edge,#dadada);border-radius:2px;} .ds-dancer{width:26px;height:26px;border-radius:50%;border:1.5px solid #fff;display:flex;align-items:center;justify-content:center;color:#fff;font-size:8px;font-weight:700;box-shadow:0 0 0 .5px rgba(0,0,0,.18),0 1px 3px rgba(0,0,0,.25);transition:box-shadow .15s ease-out;cursor:grab;} .ds-dancer:hover,.ds-dancer.is-sel{box-shadow:0 0 0 2px var(--floor,#fff),0 0 0 4px var(--accent,#0d99ff);}"
+    },
+    {
+      "name": "Phone Page Switch and Menu",
+      "kind": "nav",
+      "refersTo": "page-switch",
+      "description": "Phone header: choreo name small, \"Choreo ▾\" opens the pages as a menu.",
+      "html": "<div class=\"ds-ph\"><div class=\"ds-ph-name\">RWK StaFo-A</div><button class=\"ds-ph-sw\" aria-expanded=\"true\">Choreo <svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m6 9 6 6 6-6\"/></svg></button><div class=\"ds-ph-menu\"><button aria-current=\"page\">Choreo</button><button>Musik</button><button>Teilen &amp; Export</button><button>Einstellungen</button></div></div>",
+      "css": ".ds-ph{font-family:'Inter',system-ui,sans-serif;position:relative;width:300px;padding:6px 14px 220px;background:var(--panel,#fff);} .ds-ph-name{font-size:12px;font-weight:500;color:var(--ink-3,#6e6e6e);} .ds-ph-sw{display:inline-flex;align-items:center;gap:3px;height:28px;margin-left:-4px;padding:0 4px;border:none;border-radius:5px;background:transparent;color:var(--ink,#1e1e1e);font:inherit;font-size:17px;font-weight:600;cursor:pointer;transition:background .15s ease-out;} .ds-ph-sw svg{color:var(--ink-2,#4d4d4d);transition:transform .15s ease-out;} .ds-ph-sw[aria-expanded=\"true\"] svg{transform:rotate(180deg);} .ds-ph-sw:active{background:var(--panel-3,#ebebeb);} .ds-ph-sw:focus-visible{outline:2px solid var(--accent,#0d99ff);outline-offset:1px;} .ds-ph-menu{position:absolute;left:8px;top:58px;display:flex;flex-direction:column;min-width:15rem;padding:4px;background:var(--panel,#fff);border:1px solid var(--line,#e6e6e6);border-radius:8px;box-shadow:0 12px 32px -8px var(--shadow,rgba(0,0,0,.14));} .ds-ph-menu button{height:44px;padding:0 12px;border:none;border-radius:5px;background:transparent;color:var(--ink-2,#4d4d4d);font:inherit;font-size:15px;font-weight:500;text-align:left;cursor:pointer;transition:background .15s ease-out;} .ds-ph-menu button[aria-current=\"page\"]{background:var(--panel-2,#f5f5f5);color:var(--ink,#1e1e1e);font-weight:600;} .ds-ph-menu button:active,.ds-ph-menu button:focus-visible{outline:none;background:var(--panel-3,#ebebeb);color:var(--ink,#1e1e1e);}"
+    },
+    {
+      "name": "Tool Chip (phone)",
+      "kind": "chip",
+      "refersTo": "tool-chip-phone",
+      "description": "Sideways-scrolling tool row above the stage; checked chips take the selection wash.",
+      "html": "<div class=\"ds-tools\"><button class=\"ds-tool\">Tänzer 8</button><label class=\"ds-tool is-on\">Wege</label><button class=\"ds-tool\">Abstände prüfen</button><button class=\"ds-tool\">Weg zeichnen</button><button class=\"ds-tool\">Notiz</button></div>",
+      "css": ".ds-tools{font-family:'Inter',system-ui,sans-serif;display:flex;gap:8px;width:330px;overflow-x:auto;scrollbar-width:none;padding:8px 12px;mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);} .ds-tool{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 11px;border:1px solid var(--line,#e6e6e6);border-radius:5px;background:var(--panel,#fff);color:var(--ink,#1e1e1e);font:inherit;font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer;transition:background .15s ease-out,border-color .15s ease-out,color .15s ease-out;} .ds-tool:hover{border-color:var(--line-strong,#d4d4d4);background:var(--panel-2,#f5f5f5);} .ds-tool.is-on{border-color:var(--accent,#0d99ff);background:var(--accent-wash,rgba(13,153,255,.12));color:var(--accent-ink,#0b6fcb);} .ds-tool:focus-visible{outline:2px solid var(--accent,#0d99ff);outline-offset:1px;}"
+    },
+    {
+      "name": "Ablauf (phone)",
+      "kind": "custom",
+      "refersTo": "ablauf-now-line",
+      "description": "The Bilder list as a vertical score: sticky Abschnitt header, bar rows with a tabular rhythm column, the fixed Jetzt line and the tinted now bar.",
+      "html": "<div class=\"ds-abl\"><div class=\"ds-abl-sec\">3. Slowfox <span>9 Takte</span></div><div class=\"ds-abl-bar\"><b>19</b><span class=\"ds-abl-fig\">Diamant</span><i>1|2</i></div><div class=\"ds-abl-bar is-now\"><b>20</b><span class=\"ds-abl-fig\"></span><i>1|1</i></div><div class=\"ds-abl-bar\"><b>21</b><span class=\"ds-abl-fig pair\">Trennung (T4)</span><i>2|1</i></div><div class=\"ds-abl-now\"></div></div>",
+      "css": ".ds-abl{font-family:'Inter',system-ui,sans-serif;position:relative;width:330px;padding:0 8px 8px;background:var(--panel,#fff);} .ds-abl-sec{display:flex;align-items:baseline;gap:8px;margin:0 -8px 4px;padding:6px 16px;background:var(--panel,#fff);border-bottom:1px solid var(--line,#e6e6e6);font-size:13px;font-weight:600;color:var(--ink-2,#4d4d4d);} .ds-abl-sec span{font-weight:400;color:var(--ink-3,#6e6e6e);font-variant-numeric:tabular-nums;} .ds-abl-bar{display:flex;align-items:center;gap:6px;min-height:32px;border-radius:5px;} .ds-abl-bar b{flex:none;width:24px;text-align:right;font-size:13px;font-weight:400;color:var(--ink-3,#6e6e6e);font-variant-numeric:tabular-nums;} .ds-abl-fig{flex:1;font-size:16px;color:var(--ink,#1e1e1e);padding:0 6px;} .ds-abl-fig.pair{color:var(--pair,#0a7f63);font-size:14px;} .ds-abl-bar i{flex:none;min-width:3.6em;padding-right:8px;text-align:right;font-style:normal;font-size:13px;color:var(--ink-3,#6e6e6e);font-variant-numeric:tabular-nums;} .ds-abl-bar.is-now{background:color-mix(in srgb,var(--accent,#0d99ff) 7%,transparent);} .ds-abl-bar.is-now b{color:var(--accent-ink,#0b6fcb);font-weight:600;} .ds-abl-bar.is-now i{color:var(--ink-2,#4d4d4d);} .ds-abl-now{position:absolute;left:0;right:0;top:72px;height:2px;background:var(--accent,#0d99ff);pointer-events:none;} .ds-abl-now::before{content:\"\";position:absolute;left:0;top:-4px;width:7px;height:10px;background:var(--accent,#0d99ff);clip-path:polygon(0 0,100% 50%,0 100%);}"
+    },
+    {
+      "name": "Phone Dock",
+      "kind": "custom",
+      "refersTo": "button-play-dock-phone",
+      "description": "One-thumb dock: previous, 48px play, next; time over Takt line; tempo chip.",
+      "html": "<div class=\"ds-dock\"><button class=\"ds-dock-ic\" aria-label=\"Zurück\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M19 20 9 12l10-8z\"/><path d=\"M5 19V5\"/></svg></button><button class=\"ds-dock-play\" aria-label=\"Abspielen\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M7 4v16l13-8z\"/></svg></button><button class=\"ds-dock-ic\" aria-label=\"Vor\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m5 4 10 8-10 8z\"/><path d=\"M19 5v14\"/></svg></button><div class=\"ds-dock-info\"><b>4:48.62</b><span>Takt 20 Diamant</span></div><button class=\"ds-tempo\" aria-expanded=\"false\">1,00×</button></div>",
+      "css": ".ds-dock{font-family:'Inter',system-ui,sans-serif;display:flex;align-items:center;gap:4px;width:340px;min-height:56px;padding:8px 8px 8px 4px;background:var(--panel,#fff);border-top:1px solid var(--line,#e6e6e6);} .ds-dock-ic{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border:none;border-radius:5px;background:transparent;color:var(--ink-2,#4d4d4d);cursor:pointer;transition:background .15s ease-out;} .ds-dock-ic:hover{background:var(--panel-3,#ebebeb);color:var(--ink,#1e1e1e);} .ds-dock-play{width:48px;height:48px;flex:none;display:inline-flex;align-items:center;justify-content:center;border:none;border-radius:50%;background:var(--primary,#0b6fcb);color:#fff;cursor:pointer;transition:background .15s ease-out;} .ds-dock-play:hover{background:var(--primary-hover,#095fae);} .ds-dock-play:focus-visible,.ds-dock-ic:focus-visible,.ds-tempo:focus-visible{outline:2px solid var(--accent,#0d99ff);outline-offset:1px;} .ds-dock-info{flex:1;display:flex;flex-direction:column;gap:1px;padding-left:6px;} .ds-dock-info b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink,#1e1e1e);} .ds-dock-info span{font-size:12px;color:var(--ink-3,#6e6e6e);} .ds-tempo{height:40px;min-width:64px;padding:0 10px;border:1px solid var(--line,#e6e6e6);border-radius:5px;background:var(--panel,#fff);color:var(--ink,#1e1e1e);font:inherit;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;transition:background .15s ease-out,border-color .15s ease-out,color .15s ease-out;} .ds-tempo:hover{border-color:var(--line-strong,#d4d4d4);} .ds-tempo[aria-expanded=\"true\"]{border-color:var(--accent,#0d99ff);background:var(--accent-wash,rgba(13,153,255,.12));color:var(--accent-ink,#0b6fcb);}"
     }
   ],
   "narrative": {
     "northStar": "The Precise Editor",
-    "overview": "Aufstellung looks like the editor its users already know: a canvas in the middle, a list of layers on the left, properties on the right, a timeline underneath. The familiarity is deliberate; the quality bar is precision rather than novelty. Every surface is a flat white panel on a light grey canvas, divided by single hairlines, set in Inter at 11 to 13 pixels, with one blue for whatever is selected, playing or focused.\n\nDensity is high and calm. Controls are 28px tall on desktop, labels sit at 11px, and nothing is decorated. Colour is spent almost entirely on the work: the dancers on the floor carry the only saturated colours, and two semantic hues (green for couples and moves, amber for split couples) mark formation structure. The stage is the work piece; the chrome around it recedes. Light comes first, the dark theme mirrors it value for value, and a device-following mode sits between them.\n\nOn the phone the same parts restack instead of shrinking: stage on top, the selection as a single bar beneath, the Bilder as a horizontal strip, the dock at the bottom, and the dancer list and stage properties rising as bottom sheets.",
+    "overview": "RWKREATOR looks like the editor its users already know: a canvas in the middle, a list of layers on the left, properties on the right, a timeline underneath. The familiarity is deliberate; the quality bar is precision rather than novelty. Every surface is a flat white panel on a light grey canvas, divided by single hairlines, set in Inter at 11 to 13 pixels on desktop, with one blue for whatever is selected, playing or focused.\n\nDensity is high and calm. Controls are 28px tall on desktop, labels sit at 11px, and nothing is decorated. Colour is spent almost entirely on the work: the dancers on the floor carry the only saturated colours, and two semantic hues (green for couples and moves, amber for split couples) mark formation structure. The stage is the work piece; the chrome around it recedes. Light comes first, the dark theme mirrors it value for value, and a device-following mode sits between them.\n\nOn the phone the same world becomes a vertical score. The desktop parts are not shrunk side by side; they are reordered around time: a one-row header with a page switch, a row of scrolling tool chips, the stage at a fixed height, and beneath it the Ablauf, where the Bilder list is the timeline, one row per bar, read top to bottom. A fixed blue Jetzt line marks what is heard; scrolling the list is scrubbing. A one-thumb dock closes the frame at the bottom.",
     "keyCharacteristics": [
       "Flat white panels on a #f5f5f5 canvas, 1px hairlines, no decorative shadows.",
-      "Inter only, 10 to 15px, weights 400 to 600, sentence case.",
-      "One blue for selection, playhead and focus; a deeper blue for filled buttons.",
+      "Inter only, 10 to 17px, weights 400 to 600, sentence case.",
+      "One blue for selection, playhead, Jetzt line and focus; a deeper blue for filled buttons and the play button.",
       "Dancer colours are the only saturated data colours.",
-      "Borderless grey-filled inputs, underline tabs, 5px corners.",
+      "Borderless grey-filled inputs, underline tabs on desktop, 5px corners.",
+      "On the phone, time runs downward: the Bilder list is the timeline, the Jetzt line stays put and the list moves.",
       "State changes in 150ms ease-out and nothing else."
     ],
     "rules": [
       {
         "name": "The One Blue Rule",
-        "body": "Blue means \"this is selected, playing or focused\" (Selection Blue) or \"this is the action\" (Fill Blue). No other UI element is blue, and no other hue signals selection.",
+        "body": "Blue means \"this is selected, playing, now or focused\" (Selection Blue) or \"this is the action\" (Fill Blue). No other UI element is blue, and no other hue signals selection.",
         "section": "colors"
       },
       {
@@ -759,22 +830,32 @@
       },
       {
         "name": "The Tabular-Where-Numbers-Run Rule",
-        "body": "Tabular numerals only on elements that hold changing or stacked numbers: play time, coordinates, timeline flags, bar readouts, marks, inspector values, counts. Never on the body: Inter's tabular feature widens the hyphen in running German text.",
+        "body": "Tabular numerals only on elements that hold changing or stacked numbers: play time, coordinates, timeline flags, bar numbers and the rhythm column, marks, inspector values, counts, the tempo chip, the bar count in Abschnitt headers. Never on the body: Inter's tabular feature widens the hyphen in running German text.",
         "section": "typography"
       },
       {
         "name": "The Sentence-Case Rule",
-        "body": "No uppercase, no letter-spaced labels in the UI. Section heads are 11px semibold in normal case.",
+        "body": "No uppercase, no letter-spaced labels in the UI. Section heads are 11px semibold in normal case; Abschnitt headers are 13px semibold in normal case.",
         "section": "typography"
       },
       {
         "name": "The No-Page-Scroll Rule",
-        "body": "The editor is a fixed frame. Lists, the inspector and the strip scroll inside it; the stage never moves.",
+        "body": "The editor is a fixed frame. Lists, the inspector and the Ablauf scroll inside it; the stage never moves.",
         "section": "layout"
       },
       {
         "name": "The One-Layer Rule",
         "body": "Musik and Teilen & Export are pages, not dialogs. A real dialog is only for a short question and never opens over another dialog.",
+        "section": "layout"
+      },
+      {
+        "name": "The Fixed-Now Rule",
+        "body": "On the phone the Jetzt line does not move; time moves under it. Playing rolls the Ablauf beneath the line bar by bar, and when paused, scrolling the Ablauf scrubs the stage, settling the bar under the line onto it when the finger lets go. Row height is duration: a Bild with more bars is taller.",
+        "section": "layout"
+      },
+      {
+        "name": "The Quiet-List Rule",
+        "body": "In the phone Ablauf, editing controls appear only where the user is: speed and remove on the active Bild's move, \"Zwischenposition hier\" only on the now bar and the one after it. Every other row shows content only.",
         "section": "layout"
       },
       {
@@ -784,24 +865,30 @@
       }
     ],
     "dos": [
-      "Do use Selection Blue for selection, playhead and focus, and Fill Blue for any blue fill that carries white text.",
+      "Do use Selection Blue for selection, playhead, the Jetzt line and focus, and Fill Blue for any blue fill that carries white text, including the play button.",
       "Do put panel-coloured text (var(--panel)) on pair, split and danger fills so it reads in both themes.",
-      "Do keep controls at 28px with 12px text on desktop and grow them to 34 to 44px with 16px input text on touch.",
+      "Do keep controls at 28px with 12px text on desktop and grow them to 34 to 48px with 16px input text on the phone and on touch.",
       "Do separate surfaces by tone and 1px hairlines; reserve shadows for menus, popovers, dialogs and sheets.",
       "Do animate state changes as 150ms ease-out on background, border, colour or opacity, and honour prefers-reduced-motion.",
       "Do set tabular numerals on each numeric element individually.",
       "Do define every colour as a token with a light value and a dark mirror under both the prefers-color-scheme guard and data-theme=\"dark\".",
-      "Do give every function a visible control; context menus and shortcuts are extra paths."
+      "Do give every function a visible control; context menus and shortcuts are extra paths. On the phone, hidden header actions live in Mehr, hidden pages in the page switch.",
+      "Do keep the phone stage at its fixed height and let only the Ablauf scroll beneath it.",
+      "Do show phone editing controls only on the active Bild and the now bar; leave every other Ablauf row quiet.",
+      "Do fade the trailing 28px of a sideways-scrolling row so it reads as continuing."
     ],
     "donts": [
-      "Don't introduce a second accent hue or use blue for anything that is not selection, focus, playback or the primary action.",
+      "Don't introduce a second accent hue or use blue for anything that is not selection, focus, playback, now or the primary action.",
       "Don't use saturated colour in the chrome; it belongs to the dancers.",
       "Don't put white text on Selection Blue or on the semantic fills.",
       "Don't set tabular numerals on body text.",
       "Don't use uppercase or letter-spaced labels, kickers or eyebrows in the UI.",
       "Don't use Manrope or JetBrains Mono in the interface; they exist for the video export only.",
       "Don't open a dialog on top of another dialog, or turn a workspace page back into a dialog.",
-      "Don't add decorative motion, gradients or shadows on frame elements."
+      "Don't add decorative motion, gradients or shadows on frame elements.",
+      "Don't bring the desktop arrangement to the phone in miniature: no tab row, no horizontal Bilder strip, no horizontal timeline in the dock.",
+      "Don't move the Jetzt line or let the stage resize with the list.",
+      "Don't nest cards inside cards on the phone; group them into one hairline-separated list."
     ]
   }
 }
