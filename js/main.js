@@ -266,6 +266,14 @@
   nextBtn.addEventListener('click', function(){ selectFormation(Math.min(state.formations.length-1, state.activeIndex+1)); });
   tempoSlider.addEventListener('input', function(){ setTempo(+tempoSlider.value); });
   wireTempoInput(tempoInputEl, function(r){ setTempo(state.song && state.song.url ? songTempoForRate(r) : bilderTempoForRate(r)); });
+  // − / + where the slider is hidden (phones, #2211): one step of the readout, 0,05× or 0,1 Bilder/s.
+  [['tempoDownBtn', -1], ['tempoUpBtn', 1]].forEach(function(b){
+    document.getElementById(b[0]).addEventListener('click', function(){
+      var song = !!(state.song && state.song.url), step = song ? 0.05 : 0.1;
+      var r = Math.round(((song ? songRate() : 1000/durations().move) + b[1]*step) / step) * step;
+      setTempo(song ? songTempoForRate(r) : bilderTempoForRate(r));
+    });
+  });
 
   /* ---------- init ---------- */
 

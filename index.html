@@ -223,7 +223,9 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
           <button class="btn-ghost" id="dockZoomInBtn" type="button" title="Zeitleiste vergrößern (auch Mausrad über der Zeitleiste)" aria-label="Zeitleiste vergrößern" hidden>+</button>
         </div>
         <div class="tempo-control">
+          <button class="btn-ghost tempo-step" id="tempoDownBtn" type="button" aria-label="Langsamer" title="Langsamer">−</button>
           <label class="caption tempo-caption"><span class="tempo-word">Tempo </span><input type="text" id="tempoInput" class="tempo-input" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Tempo als Zahl"><span id="tempoUnit">Bilder/s</span></label>
+          <button class="btn-ghost tempo-step" id="tempoUpBtn" type="button" aria-label="Schneller" title="Schneller">+</button>
           <input type="range" id="tempoSlider" min="0" max="100" value="50" aria-label="Abspieltempo">
         </div>
       </div>
