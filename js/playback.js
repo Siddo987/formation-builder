@@ -514,20 +514,72 @@
       resumeAfter = false;
       if(!playing) saveState(); // remember the selected Bild, as picking it in the list would
     }
-    playScrubEl.addEventListener('pointerdown', function(e){
-      if(e.button !== 0 || state.formations.length < 2) return;
-      e.preventDefault();
-      var tick = e.target.closest('.scrub-ticks span');
-      if(tick){ pressScrubTick(e, tick); return; } // js/marker.js — a click jumps onto the Bild, dragging moves its mark
-      // Focus for the arrow keys; not on touch, where it would only leave a focus ring behind.
-      if(e.pointerType !== 'touch') playScrubEl.focus({preventScroll: true, focusVisible: false});
+    function startScrub(e){
       begin();
       dragging = true;
       playScrubEl.setPointerCapture(e.pointerId);
       playScrubEl.classList.add('dragging');
       scrubAt(e);
+    }
+    // Two fingers zoom around their middle and move the view along (#2213). One finger seeks only
+    // once it moves or lifts, so the second finger of a pinch finds nothing to undo.
+    var touches = {}, pinch = null, tap = null, tickPress = null;
+    function startPinch(){
+      tap = null;
+      end(); // a drag already under way stops where it is
+      if(tickPress){ tickPress.el.dispatchEvent(new PointerEvent('pointercancel', {pointerId: tickPress.id})); tickPress = null; } // a Bild number's drag puts its mark back (js/marker.js)
+      var ids = Object.keys(touches), a = touches[ids[0]], b = touches[ids[1]], r = playScrubEl.getBoundingClientRect(), v = dockView();
+      ids.forEach(function(id){ try{ playScrubEl.setPointerCapture(+id); }catch(err){} });
+      pinch = {dist: Math.max(20, Math.abs(a - b)), span: v.t1 - v.t0, at: dockTimeAt(((a + b) / 2 - r.left) / r.width)};
+    }
+    function movePinch(){
+      var dur = songDurationSec();
+      if(!dur || !isSyncActive()) return;
+      var ids = Object.keys(touches), a = touches[ids[0]], b = touches[ids[1]], r = playScrubEl.getBoundingClientRect();
+      dockSpan = Math.max(4, Math.min(dur, pinch.span * pinch.dist / Math.max(20, Math.abs(a - b))));
+      dockStart = pinch.at - ((a + b) / 2 - r.left) / r.width * dockSpan;
+      redrawDock();
+    }
+    playScrubEl.addEventListener('pointerdown', function(e){
+      if(e.button !== 0 || state.formations.length < 2) return;
+      e.preventDefault();
+      var touch = e.pointerType === 'touch';
+      if(touch){
+        touches[e.pointerId] = e.clientX;
+        var count = Object.keys(touches).length;
+        if(count === 2) startPinch();
+        if(count > 1) return;
+      }
+      var tick = e.target.closest('.scrub-ticks span');
+      if(tick){ // js/marker.js — a click jumps onto the Bild, dragging moves its mark
+        if(touch) tickPress = {el: tick, id: e.pointerId};
+        pressScrubTick(e, tick);
+        return;
+      }
+      if(touch){ tap = {id: e.pointerId, x: e.clientX}; playScrubEl.setPointerCapture(e.pointerId); return; }
+      playScrubEl.focus({preventScroll: true, focusVisible: false}); // for the arrow keys
+      startScrub(e);
     });
-    playScrubEl.addEventListener('pointermove', function(e){ if(dragging) scrubAt(e); });
+    playScrubEl.addEventListener('pointermove', function(e){
+      if(e.pointerId in touches){
+        touches[e.pointerId] = e.clientX;
+        if(pinch){ movePinch(); return; }
+        if(tap && tap.id === e.pointerId && Math.abs(e.clientX - tap.x) > 4){ tap = null; startScrub(e); return; }
+      }
+      if(dragging) scrubAt(e);
+    });
+    function lift(e){
+      if(!(e.pointerId in touches)) return;
+      delete touches[e.pointerId];
+      if(Object.keys(touches).length < 2) pinch = null; // a finger still down stays idle until it lifts too
+      if(tickPress && tickPress.id === e.pointerId) tickPress = null;
+      if(tap && tap.id === e.pointerId){
+        tap = null;
+        if(e.type === 'pointerup'){ begin(); scrubAt(e); finish(); }
+      }
+    }
+    playScrubEl.addEventListener('pointerup', lift);
+    playScrubEl.addEventListener('pointercancel', lift);
     playScrubEl.addEventListener('wheel', function(e){
       var dur = songDurationSec();
       if(!dur || !isSyncActive()) return;
