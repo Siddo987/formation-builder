@@ -355,33 +355,41 @@
   }
 
   // The Übersicht at the start of "Wer? Alle" (#2200): every Bild with everyone on it, the dots
-  // lettered like the stage, and everyone's coordinates.
-  function buildOverviewCard(formationIdx, formation, showNotes, showPaths){
+  // lettered like the stage, and everyone's coordinates — and after it each of its Zwischenpositionen
+  // the same way (#2215). The walk (showPaths) is drawn on the Bild's card only.
+  function buildOverviewCards(formationIdx, formation, showNotes, showPaths){
+    var paths = [], betweens = state.formations[formationIdx + 1] && formation.betweens || [];
+    if(showPaths) state.dancers.forEach(function(d){ paths = paths.concat(stepPaths(formationIdx, d.id) || []); });
+    return [overviewCard('Bild ' + (formationIdx+1) + (formation.name ? ' — ' + formation.name : ''), formation.pos, showNotes && formation.note, paths, formationIdx)]
+      .concat(betweens.map(function(b, i){
+        return overviewCard('Zwischenposition ' + (i+1) + (b.name ? ' — ' + b.name : '') + ' (nach Bild ' + (formationIdx+1) + ')', b.pos, showNotes && b.note, null, null);
+      }));
+  }
+  function overviewCard(title, pos, note, paths, phrasingIdx){
     var card = document.createElement('div');
     card.className = 'step-card';
-    var dots = [], paths = [], coords = document.createElement('div');
+    var dots = [], coords = document.createElement('div');
     coords.className = 'step-all-coords';
     state.dancers.forEach(function(d){
       [d.id, followKey(d.id)].forEach(function(k, i){
-        var p = formation.pos[k];
+        var p = pos[k];
         if(!p) return;
         dots.push({x: p.x, y: p.y, label: initials(d.name), follow: i === 1});
         var row = coords.appendChild(document.createElement('span'));
         row.appendChild(document.createElement('b')).textContent = markerDisplayName(k);
         row.appendChild(document.createTextNode(' X ' + fmtCoord(p.x, 'x') + ' Y ' + fmtCoord(p.y, 'y')));
       });
-      if(showPaths) paths = paths.concat(stepPaths(formationIdx, d.id) || []);
     });
     card.appendChild(buildStepDiagram(null, null, [], null, null, dots, paths));
     var info = document.createElement('div');
     info.className = 'step-info';
-    info.appendChild(document.createElement('h3')).textContent = 'Bild ' + (formationIdx+1) + (formation.name ? ' — ' + formation.name : '');
-    addStepPhrasing(info, formationIdx);
+    info.appendChild(document.createElement('h3')).textContent = title;
+    if(phrasingIdx !== null) addStepPhrasing(info, phrasingIdx);
     info.appendChild(coords);
-    if(showNotes && formation.note){
-      var note = info.appendChild(document.createElement('p'));
-      note.className = 'step-note';
-      note.textContent = formation.note;
+    if(note){
+      var noteEl = info.appendChild(document.createElement('p'));
+      noteEl.className = 'step-note';
+      noteEl.textContent = note;
     }
     card.appendChild(info);
     return card;
@@ -498,8 +506,8 @@
           blocks.push(buildStepSectionHeader(cat));
           lastCategory = cat;
         }
-        blocks.push(sheet.overview ? buildOverviewCard(idx, f, showNotes, showPaths)
-          : buildStepCard(idx, f, sheet.primary, sheet.secondary, sheet.split, showContext, showNotes, showPaths));
+        if(sheet.overview) blocks.push.apply(blocks, buildOverviewCards(idx, f, showNotes, showPaths));
+        else blocks.push(buildStepCard(idx, f, sheet.primary, sheet.secondary, sheet.split, showContext, showNotes, showPaths));
       });
       var first = place(sheetWho(sheet), blocks);
       if(tocRows[i]) tocRows[i].lastChild.textContent = first;
