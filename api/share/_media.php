@@ -16,6 +16,13 @@
 // Include-only — nothing to do if hit directly.
 if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === basename(__FILE__)) { http_response_code(404); exit; }
 
+// uploads/ is served directly, so the client's file name must never pick the stored ending:
+// "logo.php" would run as code. Anything not listed is stored as .bin, which Apache only downloads.
+const SHARE_MEDIA_EXTS = [
+    'logo' => ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'bmp', 'ico'],
+    'song' => ['mp3', 'wav', 'ogg', 'oga', 'opus', 'm4a', 'aac', 'flac', 'mp4', 'webm', 'weba'],
+];
+
 function share_media_safe_ext(array $file, string $fallback): string {
     $fromName = strtolower(pathinfo($file['name'] ?? '', PATHINFO_EXTENSION));
     if (preg_match('/^[a-z0-9]{2,4}$/', $fromName)) return $fromName;
@@ -150,6 +157,7 @@ function share_apply_media(
         }
         share_media_delete($path);
         $ext = share_media_safe_ext($file, 'bin');
+        if (!in_array($ext, SHARE_MEDIA_EXTS[$kind], true)) $ext = 'bin';
         $rel = 'shares/' . $id . '/' . $kind . '.' . $ext;
         if (!share_consume_ingested($file, $uploadsRoot . '/' . $kind . '.' . $ext)) {
             json_error(ucfirst($kind) . '-Upload fehlgeschlagen', 500);

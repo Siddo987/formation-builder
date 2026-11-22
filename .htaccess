@@ -18,6 +18,15 @@
     RedirectMatch 404 ^/api/lib/.*\.php$
     # The repo lives in the webroot: its history and the design working files stay private.
     RedirectMatch 404 ^/\.(git|impeccable)(/|$)
+    # Uploads are data, never code: even a file that slipped in with a script ending is not served.
+    RedirectMatch 404 ^/api/uploads/.*\.(php\d?|phtml|phar|pht|phps|s?html?|xhtml|cgi|pl|py|sh)$
+</IfModule>
+
+# An uploaded SVG opened directly runs in a sandbox: no scripts, no access to this site's cookies or API.
+<IfModule mod_headers.c>
+    <If "%{REQUEST_URI} =~ m#^/api/uploads/#">
+        Header always set Content-Security-Policy "sandbox"
+    </If>
 </IfModule>
 
 # The local-dev sqlite fallback database (see api/lib/db.php) must never be web-accessible.
