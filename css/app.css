@@ -251,7 +251,6 @@ body.share-no-media #logoUploadBtn,body.share-no-media #logoRemoveBtn{pointer-ev
 /* Bild-Sperre (#2076/#2047): jemand anderes bearbeitet dieses Bild — ansehen ja, ändern nein. */
 body.bild-locked .stage,
 body.bild-locked .pair-rotate,
-body.bild-locked #betweenEditBanner,
 body.bild-locked .roster-list .coord-input,
 .film-card--locked textarea,
 .film-card--locked .film-category-input,
@@ -400,24 +399,6 @@ button.float-pill:hover{border-color:var(--line-strong);background:var(--panel-2
 
 /* Zwischenposition: sitzt mittig in der Werkzeugzeile; reicht der Platz nicht, rutscht sie in eine
    eigene Zeile (statt zwischen die Knöpfe gequetscht zu werden), und nur der Text wird gekürzt. */
-.stage-toolbar > .between-edit-banner{flex:0 1 auto;min-width:0;max-width:100%;order:1;}
-#betweenEditBannerText{min-width:0;overflow:hidden;text-overflow:ellipsis;}
-.between-edit-time,.between-edit-banner .btn-ghost{flex:none;}
-.between-edit-banner{
-  display:flex;align-items:center;gap:8px;height:var(--ctl-h);
-  background:#0a7f63;color:#fff; /* fest: weiße Felder darin, in beiden Themen */
-  padding:0 3px 0 10px;border-radius:var(--radius);
-  font-size:12px;font-weight:600;white-space:nowrap;
-}
-.between-edit-banner .btn-ghost{height:22px;border:none;border-radius:4px;background:rgba(255,255,255,.22);color:#fff;padding:0 8px;font-size:12px;}
-.between-edit-banner .btn-ghost:hover{background:rgba(255,255,255,.35);}
-.between-edit-banner .between-edit-rename{width:22px;padding:0;margin-left:-3px;}
-.between-edit-time{
-  width:68px;height:22px;border:none;border-radius:4px;background:rgba(255,255,255,.22);color:#fff;
-  padding:0 5px;font-size:12px;text-align:center;
-}
-.between-edit-time::placeholder{color:rgba(255,255,255,.7);}
-.between-edit-time:focus{outline:2px solid #fff;outline-offset:-1px;background:rgba(255,255,255,.32);}
 
 /* ---------------- Bühne ---------------- */
 .stage-wrap{position:relative;flex:1;min-width:0;min-height:0;container-type:size;padding:0 12px 12px;display:flex;flex-direction:column;justify-content:center;}
@@ -1107,8 +1088,6 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
   .room-label{height:18px;font-size:10px;}
   .stage-toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;}
   .stage-toolbar > *{flex:none;}
-  .stage-toolbar > .between-edit-banner{flex:none;} /* die Leiste scrollt hier; nur der Text wird gekürzt */
-  #betweenEditBannerText{max-width:11rem;}
   .tool-lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
   .layout-select-wrap .tool-label{display:none;}
   /* Dock in einer Zeile: Knöpfe, Zeitleiste, Tempo, Bild auf Takt */
@@ -1159,8 +1138,6 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
   .stage-toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:6px 8px;}
   .stage-toolbar::-webkit-scrollbar{display:none;}
   .stage-toolbar > *{flex:none;}
-  .stage-toolbar > .between-edit-banner{flex:none;} /* die Leiste scrollt hier; nur der Text wird gekürzt */
-  #betweenEditBannerText{max-width:11rem;}
   .stage-toolbar > .phone-only{order:-1;} /* Tänzer zuerst, der Rest darf scrollen */
   .stage-toolbar > .layout-select-wrap{order:5;}
   .stage-toolbar-spacer{flex:1 0 0;}

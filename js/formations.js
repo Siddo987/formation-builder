@@ -57,7 +57,7 @@
   // positions (so the result is a normal, freely-editable Bild afterward — no separate
   // "editable preset instance" concept needed).
   function applyFigure(figure){
-    if(editingBetween){ editingBetween = null; updateBetweenEditBanner(); } // a new Bild always applies to the real timeline, not whatever Zwischenposition was being posed
+    editingBetween = null; // a new Bild always applies to the real timeline, not whatever Zwischenposition was being posed
     var t = figure.transform || {};
     var paused = pausedMidMove(); // js/playback.js — paused mid-move: applies to the pose shown there
     var srcPos = paused ? roundedPoseAt(paused.fromIdx, paused.t) : currentFormation().pos;
@@ -302,7 +302,7 @@
     chip.dataset.f = idx; chip.dataset.b = bIdx; // renderFilmstripActiveOnly (playback.js)
     chip.textContent = String(bIdx + 1);
     chip.title = 'Zwischenposition ' + (bIdx + 1) + (between.name ? ' — ' + between.name : '')
-      + ' bearbeiten — zwischen „' + f.name + '“ und „' + (next ? next.name : '?') + '“ (umbenennen per Rechtsklick oder mit dem Stift in der Leiste über der Bühne' + hint + ')';
+      + ' bearbeiten — zwischen „' + f.name + '“ und „' + (next ? next.name : '?') + '“ (umbenennen per Rechtsklick' + hint + ')';
     chip.addEventListener('click', function(){ enterBetweenEdit(idx, bIdx); });
     chip.addEventListener('contextmenu', function(e){ e.preventDefault(); openBetweenRenamePopover(chip, idx, bIdx); });
     var del = chipWrap.appendChild(document.createElement('button'));
@@ -443,7 +443,6 @@
       name.addEventListener('input', function(){
         between.name = name.value;
         saveState();
-        updateBetweenEditBanner();
         updatePlaybarInfo(); // the playbar's name readout also carries a Zwischenposition's own name
       });
       name.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === 'Escape'){ e.preventDefault(); name.blur(); } });
@@ -1077,7 +1076,6 @@
     refreshRosterCoords();
     updatePlaybarInfo();
     resetLayoutGhost();
-    updateBetweenEditBanner();
     saveState();
   }
 
@@ -1089,32 +1087,10 @@
     refreshRosterCoords();
     updatePlaybarInfo();
     resetLayoutGhost();
-    updateBetweenEditBanner();
   }
 
-  function updateBetweenEditBanner(){
-    var banner = document.getElementById('betweenEditBanner');
-    if(!banner) return;
-    if(!editingBetween){ banner.hidden = true; return; }
-    var anchor = state.formations[editingBetween.fIdx];
-    var next = state.formations[editingBetween.fIdx + 1];
-    if(!anchor || !next){ banner.hidden = true; return; }
-    var between = (anchor.betweens || [])[editingBetween.bIdx];
-    var textEl = document.getElementById('betweenEditBannerText');
-    if(textEl){
-      textEl.textContent = 'Zwischenposition ' + (editingBetween.bIdx + 1) + (between && between.name ? ' — ' + between.name : '')
-        + ' wird bearbeitet — zwischen „' + anchor.name + '“ und „' + next.name + '“';
-      textEl.title = textEl.textContent; // the text is cut off with "…" when the toolbar is narrow
-    }
-    updateBetweenTimeInput();
-    banner.hidden = false;
-  }
-
-  // When the edited Zwischenposition is reached: a time in the song (m:ss.s) when both Bilder
-  // around it have a time marker, otherwise a share of the move in %. Empty = spread evenly with the
-  // other untimed ones, and the placeholder shows where that puts it. Stored as `at`, a share of the
-  // move's time either way (see sanitizeBetweenAt in state.js), so it follows when the markers move.
-  var betweenEditTimeInput = document.getElementById('betweenEditTime');
+  // Also used by the Marker dialog (js/marker.js): a time in the song when both Bilder around the
+  // move have a time marker, otherwise a share of the move in %.
   function betweenTimeSpan(fIdx){
     var t0 = formationTime(state.formations[fIdx]), t1 = formationTime(state.formations[fIdx + 1]);
     return t0 !== null && t1 !== null && t1 > t0 ? {t0: t0, t1: t1} : null;
@@ -1123,18 +1099,6 @@
     var span = betweenTimeSpan(fIdx);
     if(span) return formatTime(span.t0 + (span.t1 - span.t0) * at, 2);
     return roundNum(Math.round(at * 1000) / 10) + ' %';
-  }
-  function updateBetweenTimeInput(){
-    if(!betweenEditTimeInput || !editingBetween) return;
-    var fIdx = editingBetween.fIdx, between = (state.formations[fIdx].betweens || [])[editingBetween.bIdx];
-    if(!between) return;
-    var span = betweenTimeSpan(fIdx), at = sanitizeBetweenAt(between.at);
-    var auto = betweenTimes(fIdx)[editingBetween.bIdx];
-    betweenEditTimeInput.value = at === null ? '' : formatBetweenAt(fIdx, at);
-    betweenEditTimeInput.placeholder = typeof auto === 'number' ? formatBetweenAt(fIdx, auto) : '';
-    betweenEditTimeInput.title = 'Wann diese Zwischenposition erreicht wird — '
-      + (span ? 'Zeit im Lied (m:ss.s)' : 'Anteil der Bewegung in % (mit Zeitmarkern an beiden Bildern als Zeit im Lied)')
-      + '. Leer = gleichmäßig verteilt.';
   }
   // Also used by the Marker dialog (js/marker.js, #2068).
   function setBetweenAt(fIdx, bIdx, at){
@@ -1151,26 +1115,8 @@
     }
     saveState();
     renderFilmstrip(); // its place between the bars (#2183)
-    updateBetweenTimeInput();
     updatePlaybarInfo();
   }
-  if(betweenEditTimeInput) betweenEditTimeInput.addEventListener('change', function(){
-    if(!editingBetween) return;
-    var fIdx = editingBetween.fIdx, bIdx = editingBetween.bIdx;
-    if(!(state.formations[fIdx].betweens || [])[bIdx]) return;
-    var raw = betweenEditTimeInput.value.trim(), span = betweenTimeSpan(fIdx), at = null;
-    if(raw){
-      if(span){
-        var sec = parseTimeInput(raw);
-        if(sec !== null) at = (sec - span.t0) / (span.t1 - span.t0);
-      } else {
-        var pct = parseFloat(raw.replace('%', '').replace(',', '.'));
-        if(isFinite(pct)) at = pct / 100;
-      }
-    }
-    setBetweenAt(fIdx, bIdx, at);
-  });
-
   // Notiz (#2055) on what the stage shows — the Zwischenposition being edited, else the Bild — opened
   // from the toolbar button, which is marked while there is one. Goes into the Schritte-PDF.
   var noteBtn = document.getElementById('noteBtn');
@@ -1222,15 +1168,7 @@
     area.addEventListener('blur', closeNotePopover);
   });
 
-  var betweenEditDoneBtn = document.getElementById('betweenEditDoneBtn');
-  if(betweenEditDoneBtn) betweenEditDoneBtn.addEventListener('click', exitBetweenEdit);
-  // The pencil in the banner — renaming without a right-click, which touch devices don't have.
-  var betweenEditRenameBtn = document.getElementById('betweenEditRenameBtn');
-  if(betweenEditRenameBtn) betweenEditRenameBtn.addEventListener('click', function(){
-    if(editingBetween) openBetweenRenamePopover(betweenEditRenameBtn, editingBetween.fIdx, editingBetween.bIdx, true);
-  });
-
-  // Right-click a between chip (or the banner's pencil) to rename it — a floating popover rather
+  // Right-click a between chip to rename it — a floating popover rather
   // than swapping the tiny 22px chip itself into a text field, which has no room for typing. Follows
   // this app's existing "commit as you type" convention (pair/dancer/Bild names all save on every
   // 'input' event, not on blur/Enter) — blur just closes the popover and refreshes the chip's
@@ -1247,9 +1185,7 @@
       value: between.name || '', max: 40, placeholder: 'Zwischenposition ' + (bIdx + 1), label: 'Name der Zwischenposition ' + (bIdx + 1),
       set: function(v){ between.name = v; },
       done: function(){
-        if(!editingBetween) return;
-        updateBetweenEditBanner();
-        updatePlaybarInfo(); // the playbar's Bild-name readout also carries a between's own name
+        if(editingBetween) updatePlaybarInfo(); // the playbar's Bild-name readout also carries a between's own name
       }
     });
   }
@@ -1557,7 +1493,7 @@
   }
 
   function addFormation(){
-    if(editingBetween){ editingBetween = null; updateBetweenEditBanner(); }
+    editingBetween = null;
     var paused = pausedMidMove(); // js/playback.js
     var src = currentFormation(), srcPos = paused ? roundedPoseAt(paused.fromIdx, paused.t) : src.pos;
     var copy = {};
@@ -1581,7 +1517,7 @@
     if(typeof shareLacks === 'function' && shareLacks('delete')) return; // #2104: the edit link may not drop Bilder
     var idx = state.formations.findIndex(function(f){ return f.id === id; });
     if(idx < 0) return;
-    if(editingBetween){ editingBetween = null; updateBetweenEditBanner(); } // deleting a Bild can shift every fIdx after it — simplest to just drop out
+    editingBetween = null; // deleting a Bild can shift every fIdx after it — simplest to just drop out
     var wasActive = idx === state.activeIndex;
     state.formations.splice(idx, 1);
     if(state.activeIndex >= state.formations.length) state.activeIndex = state.formations.length - 1;
@@ -1596,7 +1532,7 @@
 
   function selectFormation(idx){
     pausePlayback();
-    if(editingBetween){ editingBetween = null; updateBetweenEditBanner(); }
+    editingBetween = null;
     state.activeIndex = idx;
     saveState();
     renderFilmstrip();
@@ -1714,7 +1650,7 @@
   // dragover handler in renderFilmstrip) already put the DOM cards in, then does one clean
   // re-render to normalize index badges/listeners. Called once on dragend, never mid-drag.
   function commitFilmstripOrder(){
-    if(editingBetween){ editingBetween = null; updateBetweenEditBanner(); } // reordering changes what every fIdx even refers to
+    editingBetween = null; // reordering changes what every fIdx even refers to
     var ids = Array.prototype.map.call(filmTrackEl.querySelectorAll('.film-card'), function(el){ return el.dataset.id; });
     var activeId = currentFormation() ? currentFormation().id : null;
     var byId = {};

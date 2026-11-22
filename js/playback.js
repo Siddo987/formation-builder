@@ -225,7 +225,7 @@
 
   function playPause(){
     if(state.formations.length < 2) return;
-    if(editingBetween){ editingBetween = null; if(typeof updateBetweenEditBanner === 'function') updateBetweenEditBanner(); } // playback always plays the real timeline
+    editingBetween = null; // playback always plays the real timeline
     playing = !playing;
     if(playing){
       renderOnionSkin(); // playback ghosts: gray = the Bild the move starts from (stage.js)
@@ -503,7 +503,7 @@
     }
     function begin(){
       if(typeof stopMusicOnly === 'function') stopMusicOnly(); // js/music.js
-      if(editingBetween){ editingBetween = null; updateBetweenEditBanner(); }
+      editingBetween = null;
       resumeAfter = playing;
       if(playing) playPause();
     }

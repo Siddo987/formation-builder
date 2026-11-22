@@ -630,7 +630,6 @@
       pairSelection = v.ps.slice();
       ensureMarkers();
       updatePairRotateUI();
-      updateBetweenEditBanner(); // the restored state may no longer have the Zwischenposition being posed
     }finally{
       suppressHistoryCapture = false;
     }
