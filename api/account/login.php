@@ -18,6 +18,9 @@ if (strlen($password) < 8 || strlen($password) > 200) json_error('Das Passwort b
 
 if (($_POST['register'] ?? '') === '1') {
     rate_limit('register', 20, 3600);
+    // New names in Latin script only, so nobody can pass as "jakob" with a Cyrillic "а" as owner.
+    // Login keeps the wider pattern above for accounts that already exist.
+    if (!preg_match('/^[\p{Latin}0-9_.\- ]+$/u', $username)) json_error('Für neue Konten bitte nur lateinische Buchstaben (auch ä, ö, ü, ß), Ziffern, Leerzeichen, Punkt, Binde- oder Unterstrich verwenden.');
     $id = random_id();
     try {
         db()->prepare('INSERT INTO users (id, username, password_hash, created_at) VALUES (:id, :u, :p, :c)')

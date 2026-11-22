@@ -14,6 +14,7 @@ require_once __DIR__ . '/http.php';
 
 const SESSION_COOKIE = 'rwk_session';
 const SHARE_RIGHTS = ['edit', 'rename', 'delete', 'media', 'videos'];
+const SESSION_IDLE_DAYS = 90; // a session unused this long is dead, whatever the cookie says
 
 function account_user(): ?array {
     static $user = false;
@@ -25,7 +26,12 @@ function account_user(): ?array {
     $stmt->execute([':h' => hash('sha256', $token)]);
     $row = $stmt->fetch();
     if (!$row) return null;
-    if (strtotime($row['last_seen_at'] . ' UTC') < time() - 3600) {
+    $seen = strtotime($row['last_seen_at'] . ' UTC');
+    if ($seen < time() - SESSION_IDLE_DAYS * 86400) {
+        db()->prepare('DELETE FROM user_sessions WHERE token_hash = :h')->execute([':h' => hash('sha256', $token)]);
+        return null;
+    }
+    if ($seen < time() - 3600) {
         db()->prepare('UPDATE user_sessions SET last_seen_at = :t WHERE token_hash = :h')
             ->execute([':t' => gmdate('Y-m-d H:i:s'), ':h' => hash('sha256', $token)]);
     }
@@ -36,13 +42,17 @@ function account_user(): ?array {
 function account_set_cookie(string $value, int $expires): void {
     setcookie(SESSION_COOKIE, $value, [
         'expires' => $expires, 'path' => '/', 'httponly' => true, 'samesite' => 'Strict',
-        'secure' => ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https',
+        // nginx gets plain http from the Cloudflare tunnel and forwards "http"; CF-Visitor keeps the visitor's scheme
+        'secure' => ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'
+            || str_contains((string) ($_SERVER['HTTP_CF_VISITOR'] ?? ''), '"https"'),
     ]);
 }
 
 function account_start_session(string $userId): void {
     $token = random_id(40);
     $now = gmdate('Y-m-d H:i:s');
+    db()->prepare('DELETE FROM user_sessions WHERE last_seen_at < :cut')
+        ->execute([':cut' => gmdate('Y-m-d H:i:s', time() - SESSION_IDLE_DAYS * 86400)]);
     // each placeholder once: MariaDB with native prepares rejects a repeated name (SQLite doesn't)
     db()->prepare('INSERT INTO user_sessions (token_hash, user_id, created_at, last_seen_at) VALUES (:h, :u, :c, :l)')
         ->execute([':h' => hash('sha256', $token), ':u' => $userId, ':c' => $now, ':l' => $now]);
