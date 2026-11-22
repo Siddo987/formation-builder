@@ -429,7 +429,7 @@
         stop.paths = sanitizePaths(stop.paths);
       }
       if(stop.orbits) stop.orbits = sanitizeOrbits(stop.orbits.map(function(g){
-        return {ids: g.ids.filter(function(k){ return goneKeys.indexOf(k) === -1; }), turn: g.turn};
+        return {ids: g.ids.filter(function(k){ return goneKeys.indexOf(k) === -1; }), turn: g.turn, pivot: g.pivot};
       }));
     }
     state.formations.forEach(function(f){

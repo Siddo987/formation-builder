@@ -413,9 +413,25 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
       var ids = g.ids.filter(function(k){ return typeof k === 'string' && k && !seen[k]; });
       if(!turn || ids.length < 2) return;
       ids.forEach(function(k){ seen[k] = true; });
-      out.push({ids: ids, turn: turn});
+      var o = {ids: ids, turn: turn};
+      if(g.pivot === 'stage' || ids.indexOf(g.pivot) !== -1) o.pivot = g.pivot; // see orbitCentre
+      out.push(o);
     });
     return out.length ? out : null;
+  }
+  // What a Kreisbahn circles around at a stop (pos map w): the Bühnenmitte, one of its points (that
+  // one walks its own way and the others circle it), or else the middle of its points `ids`.
+  function orbitCentre(g, ids, w){
+    if(g.pivot === 'stage') return {x: 0, y: 0};
+    function at(k){ return w[k] || w[baseDancerId(k)] || null; }
+    var p = g.pivot ? at(g.pivot) : null;
+    if(p) return {x: p.x, y: p.y};
+    var x = 0, y = 0;
+    ids.forEach(function(k){ var s = at(k) || {x: 0, y: 0}; x += s.x; y += s.y; });
+    return {x: x / ids.length, y: y / ids.length};
+  }
+  function orbitPivotLabel(g){
+    return g.pivot === 'stage' ? ' um die Bühnenmitte' : g.pivot ? ' um ' + markerDisplayName(g.pivot) : '';
   }
   // A move between two Bilder normally interpolates in one straight leg (fromPos -> toPos). If the
   // *from* Bild has Zwischenpositionen — poses along the way that don't get their own Bild/filmstrip
@@ -545,11 +561,7 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
     (sanitizeOrbits(leaving.orbits) || []).forEach(function(g){
       var ids = g.ids.filter(function(k){ return interp[k]; });
       if(ids.length < 2) return;
-      function mid(w){
-        var x = 0, y = 0;
-        ids.forEach(function(k){ var s = spot(w, k); x += s.x; y += s.y; });
-        return {x: x / ids.length, y: y / ids.length};
-      }
+      function mid(w){ return orbitCentre(g, ids, w); }
       var ca = mid(a), cb = mid(b), cx = lerp(ca.x, cb.x, e), cy = lerp(ca.y, cb.y, e);
       ids.forEach(function(k){
         var pa = spot(a, k), pb = spot(b, k);

@@ -531,7 +531,7 @@
       var turns = sanitizeCoupleTurns(stop.coupleTurns), spins = sanitizeSpins(stop.spins);
       if(turns) Object.keys(turns).forEach(function(k){ parts.push(markerDisplayName(k) + ' ' + roundNum(turns[k]) + '°'); });
       if(spins) Object.keys(spins).forEach(function(k){ parts.push(markerDisplayName(k) + ' Eigendrehung ' + roundNum(spins[k]) + '°'); });
-      (sanitizeOrbits(stop.orbits) || []).forEach(function(g){ parts.push('Kreisbahn ' + roundNum(g.turn) + '° (' + g.ids.length + ' Punkte)'); });
+      (sanitizeOrbits(stop.orbits) || []).forEach(function(g){ parts.push('Kreisbahn ' + roundNum(g.turn) + '° (' + g.ids.length + ' Punkte' + orbitPivotLabel(g) + ')'); });
       if(parts.length) lines.push((i ? 'ab Zwischenposition ' + i : 'ab „' + f.name + '“') + ': ' + parts.join(', '));
     });
     return lines.length ? lines : null;
@@ -570,11 +570,7 @@
       });
       (sanitizeOrbits(s.orbits) || []).forEach(function(g){
         var ids = g.ids.filter(function(k){ return spot(a, k) && spot(b, k); }), vals = [];
-        function mid(w){
-          var x = 0, y = 0;
-          ids.forEach(function(k){ x += spot(w, k).x; y += spot(w, k).y; });
-          return {x: x / ids.length, y: y / ids.length};
-        }
+        function mid(w){ return orbitCentre(g, ids, w); } // js/state.js
         if(ids.length >= 2){
           var ca = mid(a), cb = mid(b);
           ids.forEach(function(k){ vals.push(sweep(ang(spot(a, k), ca), ang(spot(b, k), cb), g.turn)); });
@@ -687,7 +683,7 @@
     });
     var orbits = [];
     stops.forEach(function(s, i){
-      (sanitizeOrbits(s.orbits) || []).forEach(function(g){ orbits.push({who: g.ids.map(markerDisplayName).join(', ') + ':', parts: [part(g.turn, i, 'orbits', g.ids.join())]}); });
+      (sanitizeOrbits(s.orbits) || []).forEach(function(g){ orbits.push({who: g.ids.map(markerDisplayName).join(', ') + orbitPivotLabel(g) + ':', parts: [part(g.turn, i, 'orbits', g.ids.join())]}); });
     });
     section('Kreisbahn', orbits);
     var legend = document.createElement('p');
@@ -984,8 +980,8 @@
     var orbits = sanitizeOrbits(leaving.orbits);
     if(!orbits) return;
     var firstTurns = orbits.map(function(g){ return Math.round(g.turn * share * 10) / 10; });
-    leaving.orbits = sanitizeOrbits(orbits.map(function(g, i){ return {ids: g.ids, turn: firstTurns[i]}; }));
-    into.orbits = sanitizeOrbits(orbits.map(function(g, i){ return {ids: g.ids.slice(), turn: g.turn - firstTurns[i]}; }));
+    leaving.orbits = sanitizeOrbits(orbits.map(function(g, i){ return {ids: g.ids, turn: firstTurns[i], pivot: g.pivot}; }));
+    into.orbits = sanitizeOrbits(orbits.map(function(g, i){ return {ids: g.ids.slice(), turn: g.turn - firstTurns[i], pivot: g.pivot}; }));
     if(!leaving.orbits) delete leaving.orbits;
     if(!into.orbits) delete into.orbits;
   }

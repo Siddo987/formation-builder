@@ -1376,6 +1376,9 @@
     pairSelection.forEach(function(id){ opts.push([id, 'um ' + markerDisplayName(id)]); });
     pairRotatePivotSel.innerHTML = '';
     opts.forEach(function(o){ var op = pairRotatePivotSel.appendChild(document.createElement('option')); op.value = o[0]; op.textContent = o[1]; });
+    // A set Kreisbahn of exactly this selection shows the Mittelpunkt it turns around.
+    var o = selectedOrbit(), g = o && orbitGroupOf(o);
+    if(g) keep = g.pivot || '';
     pairRotatePivotSel.value = opts.some(function(o){ return o[0] === keep; }) ? keep : '';
   }
   pairRotateBtn.addEventListener('click', function(){
@@ -1544,16 +1547,16 @@
   // The selection's other Kreisbahnen on this stop, without its points.
   function orbitsWithout(o){
     return (sanitizeOrbits(o.cur.orbits) || []).map(function(g){
-      return {ids: g.ids.filter(function(k){ return o.ids.indexOf(k) === -1; }), turn: g.turn};
+      return {ids: g.ids.filter(function(k){ return o.ids.indexOf(k) === -1; }), turn: g.turn, pivot: g.pivot};
     });
   }
 
   // Shown only when the selection is exactly one set group.
-  function orbitOf(o){
+  function orbitGroupOf(o){
     var key = o.ids.slice().sort().join();
-    var g = (sanitizeOrbits(o.cur.orbits) || []).find(function(g){ return g.ids.slice().sort().join() === key; });
-    return g ? g.turn : null;
+    return (sanitizeOrbits(o.cur.orbits) || []).find(function(g){ return g.ids.slice().sort().join() === key; }) || null;
   }
+  function orbitOf(o){ var g = orbitGroupOf(o); return g ? g.turn : null; }
 
   function updateOrbitUI(){
     var o = selectedOrbit();
@@ -1571,7 +1574,7 @@
     var o = selectedOrbit();
     if(!o) return;
     turn = Math.max(-MAX_COUPLE_TURN, Math.min(MAX_COUPLE_TURN, turn));
-    o.cur.orbits = sanitizeOrbits(orbitsWithout(o).concat([{ids: o.ids, turn: turn}]));
+    o.cur.orbits = sanitizeOrbits(orbitsWithout(o).concat([{ids: o.ids, turn: turn, pivot: pairRotatePivotSel.value}])); // the Mittelpunkt chosen for „Drehen“
     afterCoupleTurnChange();
   }
 
