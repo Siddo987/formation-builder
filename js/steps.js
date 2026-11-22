@@ -145,10 +145,10 @@
     // (the fallback "Zwischenposition N" has it already). Sizes in % of the room, roughly.
     var names = [];
     function placeNames(){
-      var boxes = dotsAt.map(function(d){ return {l: d.x - 6, r: d.x + 6, t: d.y - 6, b: d.y + 6}; }).concat(
+      var boxes = dotsAt.map(function(d){ return {l: d.x - 4.5, r: d.x + 4.5, t: d.y - 4.5, b: d.y + 4.5}; }).concat(
         [{l: 30, r: 70, t: -16, b: -8}, {l: 30, r: 70, t: 108, b: 116}, {l: -16, r: -8, t: 25, b: 75}, {l: 108, r: 116, t: 25, b: 75}]); // the wall names
       function boxAt(n, t){
-        var w = n.text.length * 3.5 + 2, l = t.right ? n.x + 7 : n.x - 7 - w;
+        var w = n.text.length * 3.5 + 2, l = t.right ? n.x + 6 : n.x - 6 - w;
         return {l: l, r: l + w, t: n.y + t.dy - 3.5, b: n.y + t.dy + 3.5};
       }
       function free(b){ // inside the sketch's frame (the room plus its 22 px rim) and clear of the rest
@@ -173,7 +173,7 @@
     // Lead's dot and all printed coordinates stay exact.
     var roleAt = null;
     if(primaryPos && rolePos){
-      var MIN_SPLIT_GAP = 13; // % of the room — a little more than one lettered dot
+      var MIN_SPLIT_GAP = 9; // % of the room — a little more than one lettered dot
       var px = stepPctX(primaryPos.x), py = stepPctY(primaryPos.y);
       var dx = stepPctX(rolePos.x) - px, dy = stepPctY(rolePos.y) - py;
       var dist = Math.sqrt(dx*dx + dy*dy);
