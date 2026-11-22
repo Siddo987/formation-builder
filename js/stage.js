@@ -985,17 +985,21 @@
 
   // A line every metre across the width and the depth (#2060); on a big stage only every second
   // one gets a number, so they don't run into each other.
+  // The lines are one SVG with crisp edges, so thick ones stay sharp at any pixel density (#2212).
   function buildGridOverlay(){
     var overlay = document.createElement('div');
     overlay.className = 'stage-grid';
+    var svg = overlay.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+    svg.setAttribute('class', 'grid-lines');
+    svg.setAttribute('aria-hidden', 'true');
     var s = stageSize(), step = Math.max(s.w, s.d) > 20 ? 2 : 1;
-    function lines(half, toPct, lineCls, labelCls, prop, axis){
+    function lines(half, toPct, labelCls, prop, axis){
       for(var v = Math.ceil(-half); v <= half; v++){
-        var pct = toPct(v), isZero = v === 0;
-        var line = document.createElement('div');
-        line.className = 'grid-line ' + lineCls + (isZero ? ' zero' : '');
-        line.style[prop] = pct + '%';
-        overlay.appendChild(line);
+        var pct = toPct(v), isZero = v === 0, vert = prop === 'left';
+        var line = svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'line'));
+        if(isZero) line.setAttribute('class', 'zero');
+        line.setAttribute('x1', vert ? pct + '%' : '0'); line.setAttribute('x2', vert ? pct + '%' : '100%');
+        line.setAttribute('y1', vert ? '0' : pct + '%'); line.setAttribute('y2', vert ? '100%' : pct + '%');
         if(v % step) continue;
         var label = document.createElement('span');
         label.className = 'grid-label ' + labelCls + (isZero ? ' zero' : '');
@@ -1004,8 +1008,8 @@
         overlay.appendChild(label);
       }
     }
-    lines(s.w / 2, gridToPercentX, 'vertical', 'x-label', 'left', 'x');
-    lines(s.d / 2, gridToPercentY, 'horizontal', 'y-label', 'top', 'y');
+    lines(s.w / 2, gridToPercentX, 'x-label', 'left', 'x');
+    lines(s.d / 2, gridToPercentY, 'y-label', 'top', 'y');
     stageEl.appendChild(overlay);
   }
 
