@@ -50,22 +50,29 @@
         Header set Cache-Control "no-cache, must-revalidate"
     </FilesMatch>
 
-    # css/ and js/ are always requested as <file>?v=N, and N is bumped on every
-    # deploy that touches them (see the note at the top of index.html) — so the
-    # bytes behind any one URL never change and can be cached permanently. woff2
-    # fonts have unique filenames and are equally safe.
-    # NOT images: share-link logos under /uploads/ reuse their filename when
-    # replaced (api/share/update.php), so those must stay revalidatable.
-    <FilesMatch "\.(css|js|woff2)$">
+    # Hard caching only where the URL changes with the bytes: css/js requested as
+    # <file>?v=N (N is bumped on every deploy that touches them, see the note at the
+    # top of index.html) and woff2 fonts with unique filenames. Everything else
+    # revalidates — sw.js (the browser must see a changed worker), beatthis.js
+    # (pulled in by a static import without ?v=) and vendor files. NOT images:
+    # share-link logos under /uploads/ reuse their filename when replaced.
+    # <If> is merged after <FilesMatch>, so it wins for versioned URLs.
+    <FilesMatch "\.(css|js)$">
+        Header set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
+    <If "%{REQUEST_URI} =~ /\.(css|js)$/ && %{QUERY_STRING} =~ /(^|&)v=/">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </If>
+    <FilesMatch "\.woff2$">
         Header set Cache-Control "public, max-age=31536000, immutable"
     </FilesMatch>
 
-    # ...but a service worker script must NEVER be cached hard — the browser has to
-    # see a changed sw.js on its update check for the new worker (offline cache,
-    # formerly the kill-switch) to take effect. This runs after the .js rule above, so it wins for these names.
-    <FilesMatch "^(sw|service-worker)\.js$">
-        Header set Cache-Control "no-cache, must-revalidate"
-    </FilesMatch>
+    # Security headers on every response. Referrer "same-origin": share URLs carry
+    # the edit token (?t=), so it never travels to another site.
+    Header always set Strict-Transport-Security "max-age=31536000"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "same-origin"
 </IfModule>
 
 # Fallback for servers with mod_expires but not mod_headers — keyed on the
