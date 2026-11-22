@@ -292,22 +292,20 @@
   renderLayoutSelectOptions();
   updateSettingsUI();
 
-  /* ---------- Bilder | Tänzer, am Handy Tänzer und „Bild & Bühne“ als Blatt von unten ---------- */
+  /* ---------- Bilder | Tänzer, am Handy Tänzer als Blatt von unten ---------- */
   // Links stehen die Bilder oder die Tänzer (gemerkt). Am Handy laufen die Bilder als Streifen unter
-  // der Bühne; die Tänzerliste und die Eigenschaften kommen dort als Blatt von unten.
+  // der Bühne; die Tänzerliste kommt dort als Blatt von unten.
   var phoneMq = window.matchMedia('(max-width:899.98px) and (orientation:portrait),(max-width:599.98px)');
   (function(){
     var KEY = 'aufstellung.sideTab';
     var bilderTab = document.getElementById('sideBilderTab');
     var taenzerTab = document.getElementById('sideTaenzerTab');
     var rosterBtn = document.getElementById('rosterToggleBtn');
-    var inspectorBtn = document.getElementById('inspectorBtn');
     var scrim = document.getElementById('rosterScrim');
     var countEl = document.getElementById('dancerCount');
     var toggleCount = document.getElementById('rosterToggleCount');
     function setRoster(open, remember){
       document.body.classList.toggle('roster-open', open);
-      if(open) document.body.classList.remove('inspector-open');
       bilderTab.setAttribute('aria-selected', open ? 'false' : 'true');
       taenzerTab.setAttribute('aria-selected', open ? 'true' : 'false');
       bilderTab.tabIndex = open ? -1 : 0;
@@ -315,13 +313,8 @@
       rosterBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
       if(remember && !phoneMq.matches){ try{ localStorage.setItem(KEY, open ? 'taenzer' : 'bilder'); }catch(e){} }
     }
-    function setInspector(open){
-      document.body.classList.toggle('inspector-open', open);
-      if(open) setRoster(false, false);
-      inspectorBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    }
     function stored(){ try{ return localStorage.getItem(KEY); }catch(e){ return null; } }
-    function initial(){ setInspector(false); setRoster(!phoneMq.matches && stored() === 'taenzer', false); }
+    function initial(){ setRoster(!phoneMq.matches && stored() === 'taenzer', false); }
     bilderTab.addEventListener('click', function(){ setRoster(false, true); });
     taenzerTab.addEventListener('click', function(){ setRoster(true, true); });
     bilderTab.parentNode.addEventListener('keydown', function(e){
@@ -333,20 +326,28 @@
     });
     rosterBtn.addEventListener('click', function(){ setRoster(!document.body.classList.contains('roster-open'), false); });
     document.getElementById('rosterCloseBtn').addEventListener('click', function(){ setRoster(false, false); });
-    inspectorBtn.addEventListener('click', function(){ setInspector(!document.body.classList.contains('inspector-open')); });
-    document.getElementById('inspectorCloseBtn').addEventListener('click', function(){ setInspector(false); });
-    scrim.addEventListener('click', function(){ setRoster(false, false); setInspector(false); });
+    scrim.addEventListener('click', function(){ setRoster(false, false); });
     document.addEventListener('keydown', function(e){
       if(e.key !== 'Escape' || !phoneMq.matches) return;
       if(document.body.classList.contains('roster-open')) setRoster(false, false);
-      if(document.body.classList.contains('inspector-open')) setInspector(false);
     });
     if(phoneMq.addEventListener) phoneMq.addEventListener('change', initial);
     function syncCount(){ toggleCount.textContent = countEl.textContent; }
     new MutationObserver(syncCount).observe(countEl, {childList:true, characterData:true, subtree:true});
     syncCount();
     initial();
-    window.closeSideSheets = function(){ if(phoneMq.matches) setRoster(false, false); setInspector(false); };
+    window.closeSideSheets = function(){ if(phoneMq.matches) setRoster(false, false); };
+  })();
+
+  // Die rechte Leiste steht nur, solange jemand ausgewählt ist (und die Auswahl nicht als Menü schwebt) –
+  // umgeschaltet erst beim Loslassen, sonst springt die Bühne unter dem Finger oder der Maus beim Ziehen.
+  (function(){
+    var panel = document.getElementById('pairRotate'), down = false;
+    function sync(){ if(!down) document.body.classList.toggle('has-selection', !panel.hidden && !panel.classList.contains('floating')); }
+    new MutationObserver(sync).observe(panel, {attributes: true, attributeFilter: ['hidden', 'class']});
+    document.addEventListener('pointerdown', function(){ down = true; }, true);
+    ['pointerup', 'pointercancel'].forEach(function(t){ document.addEventListener(t, function(){ down = false; sync(); }, true); });
+    sync();
   })();
 
   /* ---------- Projekt-Menü (Pfeil neben dem Namen) ---------- */
@@ -372,12 +373,12 @@
     });
   })();
 
-  /* ---------- Arbeitsbereiche: Choreo · Musik · Teilen & Export ---------- */
+  /* ---------- Arbeitsbereiche: Choreo · Musik · Teilen & Export · Einstellungen ---------- */
   // Musik und Teilen & Export sind Seiten statt Dialoge. Ihre Ansichten öffnen und schließen
   // marker.js, beats.js, music.js, export.js, share.js und videolayout.js wie bisher über hidden;
   // hier steht nur, welche Seite zu sehen ist. Eine nicht sichtbare Seite hat keine offene Ansicht.
   (function(){
-    var pages = {choreo: document.getElementById('wsChoreo'), musik: document.getElementById('wsMusik'), teilen: document.getElementById('wsTeilen')};
+    var pages = {choreo: document.getElementById('wsChoreo'), musik: document.getElementById('wsMusik'), teilen: document.getElementById('wsTeilen'), einstellungen: document.getElementById('wsEinstellungen')};
     var tabs = Array.prototype.slice.call(document.querySelectorAll('.ws-tab'));
     var vlBackdrop = document.getElementById('videoLayoutBackdrop');
     var musikTabs = [document.getElementById('musikOpenBtn'), markerBtn, musicOnlyBtn];
@@ -423,7 +424,7 @@
         musikTabs[i].setAttribute('aria-current', v.hidden ? 'false' : 'page');
       });
     }
-    // Whoever opens a view (a tab, Teilen, „Alle Marken …“) brings its page along.
+    // Whoever opens a view (a tab, Teilen, the Marke in the playbar) brings its page along.
     var mo = new MutationObserver(function(records){
       records.forEach(function(r){
         var v = r.target;
@@ -438,7 +439,7 @@
 
     document.getElementById('wsChoreoTab').addEventListener('click', function(){ show('choreo'); });
     document.getElementById('wsMusikTab').addEventListener('click', function(){ show('musik'); });
-    document.getElementById('bildMarksBtn').addEventListener('click', function(){ markerBtn.click(); });
+    document.getElementById('wsEinstellungenTab').addEventListener('click', function(){ show('einstellungen'); });
     // exportBtn (the Teilen & Export tab) opens its view itself — the observer follows.
     document.body.dataset.ws = 'choreo';
     window.showWorkspace = show;

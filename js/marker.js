@@ -74,12 +74,8 @@
   }
   songAudioEl.addEventListener('durationchange', updateSyncBadge);
 
-  var bildMarkLabel = document.getElementById('bildMarkLabel');
   function updateBildBar(){
     Array.prototype.forEach.call(scrubTicksEl.children, function(el){ el.classList.toggle('active', +el.dataset.idx === state.activeIndex); });
-    var own = formationTime(currentFormation()), ownBar = barLineLabel(own); // js/beats.js
-    var mark = own === null ? 'ohne Marke' : (ownBar ? ownBar + ' · ' : '') + formatTime(own, 2);
-    if(bildMarkLabel.textContent !== mark) bildMarkLabel.textContent = mark;
   }
 
   /* Moving a Bild's mark by dragging: its number on the dock's timeline, its flag over the Bild-Marken

@@ -365,6 +365,13 @@ body:has(#markerBtn.has-warning) #wsMusikTab::before,#markerBtn.has-warning::bef
 .center{grid-area:center;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg);}
 .inspector{grid-area:insp;min-width:0;min-height:0;overflow-y:auto;background:var(--panel);border-left:1px solid var(--line);}
 .dock{grid-area:dock;}
+/* Ohne Auswahl keine rechte Leiste (js/main.js); am Handy bleibt die Auswahl eine feste Leiste unter der Bühne.
+   Unsichtbar statt display:none, weil das Rechtsklick-Menü (.pair-rotate.floating) in ihr steckt. */
+@media (min-width:900px),(min-width:600px) and (orientation:landscape){
+  body:not(.has-selection) .ws-choreo{grid-template-columns:var(--side-w) minmax(0,1fr);grid-template-areas:"side center" "dock dock";}
+  body:not(.has-selection) .inspector{position:absolute;visibility:hidden;}
+  body:not(.has-selection) .pair-rotate.floating{visibility:visible;}
+}
 
 /* ---------------- Links: Bilder | Tänzer ---------------- */
 .side-tabs{flex:none;display:flex;gap:2px;margin:8px;padding:2px;border-radius:6px;background:var(--panel-2);}
@@ -380,7 +387,7 @@ body:has(#markerBtn.has-warning) #wsMusikTab::before,#markerBtn.has-warning::bef
 .filmstrip-area,.roster{display:none;flex:1;flex-direction:column;min-height:0;min-width:0;}
 body:not(.roster-open) .filmstrip-area{display:flex;}
 body.roster-open .roster{display:flex;}
-.roster-header,.sheet-head{display:none;}
+.roster-header{display:none;}
 .phone-only{display:none !important;}
 .drawer-scrim{display:none;}
 .dancer-panel{display:none;}
@@ -1016,7 +1023,6 @@ body.dancer-view .tool-toggle:has(#clashToggle),
 body.dancer-view .tool-toggle:has(#pathDrawToggle),
 body.dancer-view #pathDrawMode,
 body.dancer-view #rosterToggleBtn,
-body.dancer-view #inspectorBtn,
 body.dancer-view .tb-history{display:none !important;}
 body.dancer-view .stage-wrap{pointer-events:none;}
 body.dancer-view #dancerViewBtn{margin-left:auto;}
@@ -1046,8 +1052,10 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
 .dv-foot{flex:none;padding:10px 12px 12px;border-top:1px solid var(--line);}
 .dv-foot .btn-ghost{width:100%;}
 
-/* ---------------- Seiten: Musik, Teilen & Export ---------------- */
-.ws-musik,.ws-teilen{overflow-y:auto;background:var(--bg);}
+/* ---------------- Seiten: Musik, Teilen & Export, Einstellungen ---------------- */
+.ws-musik,.ws-teilen,.ws-einstellungen{overflow-y:auto;background:var(--bg);}
+.ws-einstellungen{padding:16px;}
+.settings-card{max-width:520px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);}
 .ws-head{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);padding:0 16px;}
 .song-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;min-height:52px;padding:8px 0;}
 .song-ico{color:var(--ink-3);}
@@ -1089,7 +1097,7 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
 .exporting .stage,.exporting .roster,.exporting .dock,.exporting .filmstrip-area{opacity:.5;pointer-events:none;}
 
 /* Scrollleisten */
-.roster-list,.film-track,.modal-body,.marker-list,.history-list,.history-diff,.merge-conflicts,.inspector,.dv-list,.ws-musik,.ws-teilen{
+.roster-list,.film-track,.modal-body,.marker-list,.history-list,.history-diff,.merge-conflicts,.inspector,.dv-list,.ws-musik,.ws-teilen,.ws-einstellungen{
   scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent;
 }
 
@@ -1112,7 +1120,7 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
   #dancerViewBtn .lbl{display:none;}
   #dancerViewBtn{width:var(--ctl-h);padding:0;}
   .tempo-word{display:none;}
-  .layout-select-wrap .tool-label,#videosBtn .tool-lbl{display:none;}
+  .layout-select-wrap .tool-label,#videosBtn .tool-lbl,#noteBtn .tool-lbl{display:none;}
   .layout-select-wrap select{max-width:9.5rem;}
 }
 @media (max-width:1023.98px){
@@ -1189,7 +1197,7 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
   .stage-toolbar > *{flex:none;}
   .stage-toolbar > .between-edit-banner{flex:none;} /* die Leiste scrollt hier; nur der Text wird gekürzt */
   #betweenEditBannerText{max-width:11rem;}
-  .stage-toolbar > .phone-only{order:-1;} /* Tänzer und „Bild & Bühne“ zuerst, der Rest darf scrollen */
+  .stage-toolbar > .phone-only{order:-1;} /* Tänzer zuerst, der Rest darf scrollen */
   .stage-toolbar > .layout-select-wrap{order:5;}
   .stage-toolbar-spacer{flex:1 0 0;}
   .tool-lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
@@ -1201,7 +1209,6 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
   .room-label-left,.room-label-right{width:calc(var(--sh) * .7);}
 
   /* Auswahl als Leiste unter der Bühne (fest hoch, damit die Bühne nicht springt) */
-  .inspector > :not(.insp-sel){display:none;}
   .insp-sel{flex-direction:row;align-items:center;gap:8px;height:50px;padding:0 10px;border-bottom:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;}
   .insp-sel::-webkit-scrollbar{display:none;}
   .insp-sel .insp-h-row{order:2;flex:none;}
@@ -1227,18 +1234,9 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
   .pair-rotate.floating .pair-rotate-actions{flex-direction:column;}
   .pair-rotate.floating #pairRotateClearBtn{position:absolute;}
 
-  /* „Bild & Bühne“ als Blatt von unten */
-  body.inspector-open .inspector{
-    position:fixed;left:50%;bottom:0;z-index:60;width:min(100%,720px);max-height:82dvh;overflow-y:auto;
-    transform:translateX(-50%);border-top:1px solid var(--line-strong);border-radius:12px 12px 0 0;
-    padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -10px 40px -10px var(--shadow);
-  }
-  body.inspector-open .inspector > *{display:flex;}
-  body.inspector-open .inspector > .insp-sel{display:none;}
-  .sheet-head{align-items:center;justify-content:space-between;gap:8px;height:48px;padding:6px 8px 0 16px;position:relative;}
-  .sheet-head::before,.roster-header::before{content:"";position:absolute;top:6px;left:50%;transform:translateX(-50%);width:36px;height:4px;border-radius:2px;background:var(--line-strong);}
+  .roster-header::before{content:"";position:absolute;top:6px;left:50%;transform:translateX(-50%);width:36px;height:4px;border-radius:2px;background:var(--line-strong);}
   .sheet-title{font-size:13px;font-weight:600;}
-  body.inspector-open .drawer-scrim,body.roster-open .drawer-scrim{display:block;position:fixed;inset:0;z-index:55;background:var(--scrim);}
+  body.roster-open .drawer-scrim{display:block;position:fixed;inset:0;z-index:55;background:var(--scrim);}
 
   /* Bilder: waagerechter Streifen, Karten hochkant */
   .film-track{flex:none;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:8px 8px;gap:0;}
@@ -1296,6 +1294,7 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
   .song-line .music-preroll{margin-left:0;}
   .ws-musik .view{width:calc(100% - 16px);margin:8px auto 16px;}
   .ws-teilen{padding:8px;gap:8px;}
+  .ws-einstellungen{padding:8px;}
 }
 @media (max-width:420px){
   .film-card{width:76px;}
