@@ -8,6 +8,7 @@
 require_once __DIR__ . '/../lib/account.php';
 
 require_method('POST');
+rate_limit('login', 30, 600); // a whole team on one gym Wi-Fi shares an IP, so not too tight
 db_ensure_schema();
 
 $username = trim((string) ($_POST['username'] ?? ''));
@@ -16,6 +17,7 @@ if (!preg_match('/^[\p{L}\p{N}_.\- ]{3,40}$/u', $username)) json_error('Der Nutz
 if (strlen($password) < 8 || strlen($password) > 200) json_error('Das Passwort braucht mindestens 8 Zeichen.');
 
 if (($_POST['register'] ?? '') === '1') {
+    rate_limit('register', 20, 3600);
     $id = random_id();
     try {
         db()->prepare('INSERT INTO users (id, username, password_hash, created_at) VALUES (:id, :u, :p, :c)')

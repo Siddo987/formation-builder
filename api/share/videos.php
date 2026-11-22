@@ -17,7 +17,6 @@
 require_once __DIR__ . '/../lib/account.php';
 require_once __DIR__ . '/_media.php';
 
-const VIDEO_MAX_BYTES = 200 * 1024 * 1024;
 const VIDEO_EXTS = ['mp4', 'm4v', 'mov', 'webm', 'ogv', 'mkv'];
 
 db_ensure_schema();

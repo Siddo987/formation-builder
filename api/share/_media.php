@@ -23,6 +23,9 @@ const SHARE_MEDIA_EXTS = [
     'song' => ['mp3', 'wav', 'ogg', 'oga', 'opus', 'm4a', 'aac', 'flac', 'mp4', 'webm', 'weba'],
 ];
 
+// The largest file any write accepts; media_chunk.php caps one upload at this too.
+const VIDEO_MAX_BYTES = 200 * 1024 * 1024;
+
 function share_media_safe_ext(array $file, string $fallback): string {
     $fromName = strtolower(pathinfo($file['name'] ?? '', PATHINFO_EXTENSION));
     if (preg_match('/^[a-z0-9]{2,4}$/', $fromName)) return $fromName;

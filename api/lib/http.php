@@ -51,3 +51,40 @@ function random_id(int $length = 22): string {
     }
     return $out;
 }
+
+/** The visitor's IP. Requests arrive via Cloudflare tunnel → nginx, so the peer is a private
+ *  proxy address and Cloudflare's CF-Connecting-IP is the real client (only the tunnel is public,
+ *  and Cloudflare overwrites that header). A request from a public peer keeps its own address. */
+function client_ip(): string {
+    $peer = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    $cf = (string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? '');
+    $viaProxy = !filter_var($peer, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+    return $viaProxy && filter_var($cf, FILTER_VALIDATE_IP) ? $cf : $peer;
+}
+
+/** Allows $max calls per $window seconds per IP and bucket, else answers 429. One small counter
+ *  file per IP and bucket in the temp dir, locked while it's updated (a fixed window). Files
+ *  untouched for a day are deleted (the privacy page promises that). */
+function rate_limit(string $bucket, int $max, int $window): void {
+    $dir = sys_get_temp_dir() . '/rwk-rate';
+    if (!is_dir($dir)) @mkdir($dir, 0700, true);
+    if (mt_rand(1, 100) === 1) {
+        foreach (glob($dir . '/*') ?: [] as $f) if (filemtime($f) < time() - 86400) @unlink($f);
+    }
+    $fh = @fopen($dir . '/' . hash('sha256', $bucket . '|' . client_ip()), 'c+');
+    if (!$fh) return; // an unwritable temp dir must not lock everyone out
+    flock($fh, LOCK_EX);
+    [$start, $count] = array_map('intval', explode(' ', (string) stream_get_contents($fh)) + [0, 0]);
+    $now = time();
+    if ($now - $start >= $window) { $start = $now; $count = 0; }
+    $count++;
+    ftruncate($fh, 0);
+    rewind($fh);
+    fwrite($fh, $start . ' ' . $count);
+    flock($fh, LOCK_UN);
+    fclose($fh);
+    if ($count > $max) {
+        header('Retry-After: ' . max(1, $start + $window - $now));
+        json_error('Zu viele Anfragen – bitte warte kurz und versuch es dann noch einmal.', 429);
+    }
+}

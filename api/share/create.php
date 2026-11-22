@@ -33,6 +33,7 @@ require_once __DIR__ . '/../lib/http.php';
 require_once __DIR__ . '/_media.php';
 
 require_method('POST');
+rate_limit('create', 30, 3600);
 db_ensure_schema();
 
 $maxBytes = (int) env_get('SHARE_MAX_BYTES', 104857600);

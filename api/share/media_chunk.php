@@ -18,8 +18,10 @@
  */
 
 require_once __DIR__ . '/../lib/http.php';
+require_once __DIR__ . '/_media.php';
 
 require_method('POST');
+rate_limit('chunk', 5000, 3600); // ~1 MB each: room for a team uploading training videos
 
 $uploadId = (string) ($_POST['upload_id'] ?? '');
 if (!preg_match('/^[A-Za-z0-9_-]{8,64}$/', $uploadId)) json_error('Ungültige upload_id', 400);
@@ -33,7 +35,13 @@ if (!$chunkFile || $chunkFile['error'] !== UPLOAD_ERR_OK) json_error('Chunk fehl
 $tmpRoot = __DIR__ . '/../uploads/tmp';
 media_chunk_gc($tmpRoot);
 
+// This endpoint needs no login, so it must not be able to fill the server's disk.
+if (disk_free_space(__DIR__ . '/../uploads') < 5e9) json_error('Auf dem Server ist gerade kein Platz für Uploads.', 507);
+
 $dir = $tmpRoot . '/' . $uploadId;
+$sofar = 0;
+foreach (glob($dir . '/*') ?: [] as $f) $sofar += (int) filesize($f);
+if ($sofar + (int) $chunkFile['size'] > VIDEO_MAX_BYTES) json_error('Die Datei ist zu groß.', 413);
 if (!is_dir($dir) && !mkdir($dir, 0770, true) && !is_dir($dir)) {
     json_error('Konnte Upload-Verzeichnis nicht anlegen', 500);
 }
