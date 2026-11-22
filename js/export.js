@@ -675,7 +675,7 @@
   // (?neu=…, see loadState()) — not swapped in place, for the same reason as openLocalProject() above.
   var newChoreoBackdrop = document.getElementById('newChoreoBackdrop');
   function closeNewChoreoModal(){ newChoreoBackdrop.hidden = true; }
-  newChoreoBtn.addEventListener('click', function(){ newChoreoBackdrop.hidden = false; });
+  newChoreoBtn.addEventListener('click', function(){ closeOpenProjectsModal(); newChoreoBackdrop.hidden = false; });
   document.getElementById('newChoreoCloseBtn').addEventListener('click', closeNewChoreoModal);
   newChoreoBackdrop.addEventListener('click', function(e){ if(e.target === newChoreoBackdrop) closeNewChoreoModal(); });
   Array.prototype.forEach.call(newChoreoBackdrop.querySelectorAll('[data-neu]'), function(btn){

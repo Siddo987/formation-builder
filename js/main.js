@@ -350,29 +350,6 @@
     sync();
   })();
 
-  /* ---------- Projekt-Menü (Pfeil neben dem Namen) ---------- */
-  // Neu, Öffnen, Design, Bedienung, Löschen.
-  (function(){
-    var moreBtn = document.getElementById('moreBtn');
-    var menu = document.getElementById('topbarMenu');
-    var scrim = document.getElementById('menuScrim');
-    function setMenu(open){
-      document.body.classList.toggle('menu-open', open);
-      moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    }
-    moreBtn.addEventListener('click', function(){ setMenu(!document.body.classList.contains('menu-open')); });
-    scrim.addEventListener('click', function(){ setMenu(false); });
-    document.addEventListener('keydown', function(e){
-      if(e.key === 'Escape' && document.body.classList.contains('menu-open')) setMenu(false);
-    });
-    // Jede Aktion schließt das Menü.
-    menu.addEventListener('click', function(e){
-      var btn = e.target.closest('button');
-      if(!btn) return;
-      setMenu(false);
-    });
-  })();
-
   /* ---------- Arbeitsbereiche: Choreo · Musik · Teilen & Export · Einstellungen ---------- */
   // Musik und Teilen & Export sind Seiten statt Dialoge. Ihre Ansichten öffnen und schließen
   // marker.js, beats.js, music.js, export.js, share.js und videolayout.js wie bisher über hidden;
@@ -407,7 +384,6 @@
         Object.keys(pages).forEach(function(k){ pages[k].hidden = k !== ws; });
         document.body.dataset.ws = ws;
         tabs.forEach(function(t){ if(t.dataset.ws === ws) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
-        document.body.classList.remove('menu-open');
       }
       if(ws === 'musik' && musikViews.every(function(v){ return v.hidden; })){
         var btn = [lastMusik].concat(musikTabs).filter(function(b){ return !b.disabled && b.offsetParent !== null; })[0] || markerBtn;

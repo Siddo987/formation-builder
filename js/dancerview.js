@@ -3,9 +3,8 @@
 /* ---------- Tänzer-Ansicht ----------
    Die Choreo aus der Sicht eines Tänzers: links „Ich bin …“ und sein Ablauf Bild für Bild (Takt,
    Platz, Übergang, Notiz), auf der Bühne er selbst, die anderen blass. Abspielen wie sonst, ändern
-   nicht. Wer einen Nur-Ansehen-Link öffnet, landet hier. */
+   nicht. Nur wer einen Nur-Ansehen-Link öffnet, landet hier (#2209: kein Knopf mehr dafür). */
 
-  var dancerViewBtn = document.getElementById('dancerViewBtn');
   var dvWho = document.getElementById('dvWho');
   var dvList = document.getElementById('dvList');
   var dvStepsBtn = document.getElementById('dvStepsBtn');
@@ -24,7 +23,6 @@
     if(!on && isShareReadOnly()) return; // js/share.js — a view-only link stays in this view: nothing there edits
     if(on) showWorkspace('choreo'); // js/main.js
     document.body.classList.toggle('dancer-view', on);
-    dancerViewBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     if(on){ clearSelection(); renderDancerView(); }
     else dvStyle.textContent = '';
   }
@@ -85,7 +83,6 @@
     if(active) active.scrollIntoView({block: 'nearest'});
   }
 
-  dancerViewBtn.addEventListener('click', function(){ setDancerView(!dvOn()); });
   dvWho.addEventListener('change', function(){
     try{ localStorage.setItem(dvKey(), dvWho.value); }catch(e){}
     renderDancerView();

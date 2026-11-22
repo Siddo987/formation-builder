@@ -236,12 +236,11 @@ body.share-readonly #historyUndoBtn,
 body.share-readonly #historyRedoBtn,
 body.share-readonly .tool-toggle:has(#pathDrawToggle),
 body.share-readonly #pathDrawMode,
-body.share-readonly #dancerViewBtn,
 body.share-readonly #songUploadBtn,
 body.share-readonly #songRemoveBtn,
 body.share-readonly #exportLayoutOption,
 body.share-readonly #shareUnlinkBtn{display:none;}
-body.shared #deleteChoreoBtn{display:none;}
+body.shared .settings-danger{display:none;}
 body.share-no-delete .film-remove{display:none;}
 body.share-no-media #songUploadBtn,body.share-no-media #songRemoveBtn,
 body.share-no-media #logoUploadBtn,body.share-no-media #logoRemoveBtn{pointer-events:none;opacity:.45;}
@@ -293,32 +292,6 @@ body.playing .layout-ghost-dot{pointer-events:none;}
 .project-name:hover{border-color:var(--line-strong);}
 .project-name:focus{outline:2px solid var(--accent);outline-offset:-2px;border-color:transparent;}
 .project-name::placeholder{color:var(--ink-3);font-weight:500;}
-.menu-btn{width:22px;margin-left:-4px;color:var(--ink-3);}
-body.menu-open .menu-btn{background:var(--panel-3);color:var(--ink);}
-
-.project-menu{
-  display:none;position:absolute;top:calc(100% + 8px);left:0;z-index:70;
-  flex-direction:column;align-items:stretch;min-width:248px;padding:4px;
-  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);
-  box-shadow:0 10px 30px -8px var(--shadow),0 0 0 .5px var(--shadow);
-}
-body.menu-open .project-menu{display:flex;}
-.menu-item{
-  display:flex;align-items:center;gap:10px;height:32px;padding:0 10px;
-  border:none;border-radius:var(--radius);background:transparent;color:var(--ink);
-  font-size:13px;text-align:left;white-space:nowrap;
-}
-.menu-item .ico{color:var(--ink-3);}
-.menu-item:hover,.menu-item:focus-visible{background:var(--panel-2);}
-.menu-item:disabled{opacity:.4;cursor:not-allowed;}
-.menu-item.danger,.menu-item.danger .ico{color:var(--danger);}
-.menu-item.danger:hover{background:var(--danger-wash);}
-.menu-row{display:flex;align-items:center;justify-content:space-between;gap:10px;height:36px;padding:0 6px 0 10px;font-size:13px;}
-.menu-row select{width:9.5rem;}
-.menu-sep{height:1px;margin:4px 6px;background:var(--line);}
-.menu-scrim{display:none;}
-body.menu-open .menu-scrim{display:block;position:fixed;inset:0;z-index:35;}
-
 .ws-tabs{display:flex;align-items:stretch;align-self:stretch;gap:2px;margin-left:12px;}
 .ws-tab{
   position:relative;display:flex;align-items:center;padding:0 10px;
@@ -340,9 +313,6 @@ body:has(#markerBtn.has-warning) #wsMusikTab::before,#markerBtn.has-warning::bef
 
 .tb-group{display:flex;align-items:center;gap:2px;flex:none;}
 .tb-history{margin-left:auto;padding-right:6px;border-right:1px solid var(--line);}
-#dancerViewBtn{border-color:transparent;background:transparent;color:var(--ink-2);}
-#dancerViewBtn:hover{background:var(--panel-3);color:var(--ink);}
-#dancerViewBtn[aria-pressed="true"]{background:var(--accent-wash);color:var(--accent-ink);}
 .import-error{color:var(--danger);font-size:12px;font-weight:600;max-width:15rem;line-height:1.25;flex:none;}
 
 .export-menu-item{
@@ -488,7 +458,7 @@ button.float-pill:hover{border-color:var(--line-strong);background:var(--panel-2
 }
 .stage-grid{position:absolute;inset:0;pointer-events:none;}
 .grid-line{position:absolute;background:var(--grid);}
-/* --grid-w: Rasterlinien in the menu (#2196); thicker lines grow to both sides, 1 px stays where it was */
+/* --grid-w: Rasterlinien under Einstellungen (#2196); thicker lines grow to both sides, 1 px stays where it was */
 .grid-line.vertical{top:0;bottom:0;width:var(--grid-w,1px);margin-left:calc((1px - var(--grid-w,1px)) / 2);}
 .grid-line.horizontal{left:0;right:0;height:var(--grid-w,1px);margin-top:calc((1px - var(--grid-w,1px)) / 2);}
 .grid-line.zero{background:var(--grid-zero);}
@@ -1024,8 +994,8 @@ body.dancer-view .tool-toggle:has(#pathDrawToggle),
 body.dancer-view #pathDrawMode,
 body.dancer-view #rosterToggleBtn,
 body.dancer-view .tb-history{display:none !important;}
+body.dancer-view .tb-project{margin-left:auto;}
 body.dancer-view .stage-wrap{pointer-events:none;}
-body.dancer-view #dancerViewBtn{margin-left:auto;}
 body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-height:0;}
 .dv-who{flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);font-size:12px;font-weight:600;}
 .dv-who select{flex:1;min-width:0;}
@@ -1055,7 +1025,7 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
 /* ---------------- Seiten: Musik, Teilen & Export, Einstellungen ---------------- */
 .ws-musik,.ws-teilen,.ws-einstellungen{overflow-y:auto;background:var(--bg);}
 .ws-einstellungen{padding:16px;}
-.settings-card{max-width:520px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);}
+.settings-card{max-width:520px;margin:0 auto 16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);}
 .ws-head{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);padding:0 16px;}
 .song-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;min-height:52px;padding:8px 0;}
 .song-ico{color:var(--ink-3);}
@@ -1117,8 +1087,6 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
 }
 @media (max-width:1199.98px){
   :root{--side-w:224px;--insp-w:264px;}
-  #dancerViewBtn .lbl{display:none;}
-  #dancerViewBtn{width:var(--ctl-h);padding:0;}
   .tempo-word{display:none;}
   .layout-select-wrap .tool-label,#videosBtn .tool-lbl,#noteBtn .tool-lbl{display:none;}
   .layout-select-wrap select{max-width:9.5rem;}
@@ -1166,17 +1134,13 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
 
   /* Kopfleiste: Projekt und Knöpfe oben, die drei Bereiche als Reiter darunter */
   .topbar{flex-wrap:wrap;height:auto;row-gap:0;padding:env(safe-area-inset-top) 6px 0 10px;}
-  .brand{flex:1 1 60%;height:48px;} /* a basis, so the tabs always wrap below it — also with nothing beside it (view-only link) */
+  .brand{flex:1 1 30%;height:48px;} /* a basis, so the tabs always wrap below it — also with nothing beside it (view-only link) */
   .project-name-field{flex:1;}
   .project-name{width:100%;font-size:15px;}
   .ws-tabs{order:10;flex:1 0 100%;height:40px;margin:0 -6px 0 -10px;padding:0 4px;border-top:1px solid var(--line);}
   .ws-tab{flex:1;justify-content:center;font-size:14px;}
   .tb-history{margin-left:0;padding-right:4px;}
   .btn-icon{width:36px;height:36px;}
-  .menu-btn{width:28px;}
-  .project-menu{position:fixed;top:calc(48px + env(safe-area-inset-top));left:8px;right:8px;min-width:0;}
-  .menu-item{height:44px;font-size:15px;}
-  .menu-row{height:48px;font-size:15px;}
   .import-error{
     position:absolute;top:calc(100% + 6px);left:10px;right:10px;z-index:60;max-width:none;
     background:var(--panel);border:1px solid var(--danger);border-radius:var(--radius-lg);
