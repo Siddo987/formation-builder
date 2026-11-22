@@ -401,6 +401,12 @@ button.video-chip:hover{border-color:var(--line-strong);}
 .merge-choice:hover{border-color:var(--line-strong);}
 .merge-choice small{display:block;font-size:10px;font-weight:600;color:var(--ink-3);}
 .merge-choice--picked{border-color:var(--accent);background:var(--accent-wash);}
+/* Positionen beider Seiten als kleine Bühne (#2210): strittige Tänzer groß, gestrichelt zum Ring = andere Seite */
+.merge-sketch{display:block;width:100%;max-width:240px;max-height:240px;margin-top:4px;border-radius:3px;background:var(--floor);box-shadow:0 0 0 1px var(--stage-edge);}
+.merge-sketch-axis{stroke:var(--grid-zero);stroke-width:.04;}
+.merge-sketch-move{stroke-width:.08;stroke-dasharray:.25 .2;}
+.merge-sketch-other{fill:none;stroke-width:.1;opacity:.7;}
+.merge-sketch-hit{stroke:var(--panel);stroke-width:.1;}
 
 @media (max-width:640px){
   .history-split{flex-direction:column;}

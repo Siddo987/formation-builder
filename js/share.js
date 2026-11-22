@@ -1096,7 +1096,7 @@ function startMerge(theirTip, auto){
     return Promise.all([fetchCommitPayload(lca), fetchCommitPayload(ourTip), fetchCommitPayload(theirTip)])
       .then(function(p){
         var res = mergeStates(p[0], p[1], p[2]);
-        pendingMerge = {ourTip: ourTip, theirTip: theirTip, merged: res.merged, conflicts: res.conflicts, auto: !!auto && !res.conflicts.length};
+        pendingMerge = {ourTip: ourTip, theirTip: theirTip, merged: res.merged, conflicts: res.conflicts, auto: !!auto && !res.conflicts.length, mine: p[1], theirs: p[2]};
         if(!res.conflicts.length){ finishMerge(); }
         else openMergeModal();
       });
@@ -1188,33 +1188,87 @@ function openMergeModal(){
   if(open) mergeIntroEl.textContent += ' (noch ' + open + ' offen)';
   if(mergeConfirmBtn) mergeConfirmBtn.disabled = open > 0;
   mergeConflictListEl.innerHTML = '';
-  pendingMerge.conflicts.forEach(function(c, i){
+  // Positions that differ (#2210) come per Bild or Zwischenposition as two little stages to pick
+  // from; everything else as text, one choice each.
+  var groups = [], byPlace = {};
+  pendingMerge.conflicts.forEach(function(c){
+    var m = /^bild\/([^/]+)\/(?:pos\/(.+)|between\/([^:]+)::(.+))$/.exec(c.path);
+    if(!m){ groups.push({list: [c]}); return; }
+    var key = m[1] + '|' + (m[3] || '');
+    if(!byPlace[key]) groups.push(byPlace[key] = {fid: m[1], bid: m[3] || null, ids: [], list: []});
+    byPlace[key].ids.push(m[2] || m[4]);
+    byPlace[key].list.push(c);
+  });
+  groups.forEach(function(g){
     var wrap = document.createElement('div');
     wrap.className = 'merge-conflict';
     var lab = document.createElement('div');
     lab.className = 'merge-conflict-label';
-    lab.textContent = c.label;
+    lab.textContent = g.fid ? mergePlaceLabel(g) : g.list[0].label;
     var choices = document.createElement('div');
     choices.className = 'merge-conflict-choices';
-    function choiceBtn(which, title, val){
+    function choiceBtn(which, title){
       var b = document.createElement('button');
       b.type = 'button';
-      b.className = 'merge-choice' + (c.choice === which ? ' merge-choice--picked' : '');
-      b.innerHTML = '<small>' + title + '</small>' + escapeHtml(describeConflictValue(c.path, val));
+      b.className = 'merge-choice' + (g.list.every(function(c){ return c.choice === which; }) ? ' merge-choice--picked' : '');
+      b.innerHTML = '<small>' + title + '</small>';
+      if(g.fid) b.appendChild(mergeSketch(pendingMerge[which], pendingMerge[which === 'mine' ? 'theirs' : 'mine'], g));
+      else b.appendChild(document.createTextNode(describeConflictValue(g.list[0].path, g.list[0][which])));
       b.addEventListener('click', function(){
-        c.choice = which;
+        g.list.forEach(function(c){ c.choice = which; });
         openMergeModal();
       });
       return b;
     }
-    choices.appendChild(choiceBtn('mine', 'Meine', c.mine));
-    choices.appendChild(choiceBtn('theirs', 'Andere', c.theirs));
+    choices.appendChild(choiceBtn('mine', 'Meine'));
+    choices.appendChild(choiceBtn('theirs', 'Andere'));
     wrap.appendChild(lab); wrap.appendChild(choices);
     mergeConflictListEl.appendChild(wrap);
   });
   mergeBackdrop.hidden = false;
 }
 function closeMergeModal(){ if(mergeBackdrop) mergeBackdrop.hidden = true; }
+
+function mergePlacePos(snap, g){
+  var f = (snap.formations || []).find(function(x){ return x.id === g.fid; });
+  var b = f && g.bid ? (f.betweens || []).find(function(x){ return x.id === g.bid; }) : null;
+  return (g.bid ? b && b.pos : f && f.pos) || {};
+}
+function mergePlaceLabel(g){
+  var snap = pendingMerge.mine, f = (snap.formations || []).find(function(x){ return x.id === g.fid; });
+  var bIdx = f && g.bid ? (f.betweens || []).findIndex(function(x){ return x.id === g.bid; }) : -1;
+  var names = g.ids.map(function(id){ return dancerLabel(snap, baseDancerId(id)) + (isFollowKey(id) ? ' (Follow)' : ''); }); // js/history.js, js/state.js
+  return bildLabel(snap, g.fid) + (bIdx >= 0 ? ' › ' + (f.betweens[bIdx].name || 'Zwischenposition ' + (bIdx + 1)) : '')
+    + ': ' + names.join(', ') + (names.length === 1 ? ' steht' : ' stehen') + ' unterschiedlich';
+}
+// One side of a disputed Bild as a little stage: everyone where this side has them, the disputed
+// dancers big, with a dashed line to a ring where the other side has them.
+function mergeSketch(snap, other, g){
+  var NS = 'http://www.w3.org/2000/svg', st = sanitizeStage(snap.stage), w = st.w, d = st.d;
+  var pos = mergePlacePos(snap, g), otherPos = mergePlacePos(other, g);
+  var svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'merge-sketch');
+  svg.setAttribute('viewBox', (-w / 2) + ' ' + (-d / 2) + ' ' + w + ' ' + d);
+  svg.setAttribute('aria-hidden', 'true');
+  function el(tag, attrs){
+    var e = svg.appendChild(document.createElementNS(NS, tag));
+    Object.keys(attrs).forEach(function(k){ e.setAttribute(k, attrs[k]); });
+    return e;
+  }
+  el('line', {x1: 0, y1: -d / 2, x2: 0, y2: d / 2, class: 'merge-sketch-axis'});
+  el('line', {x1: -w / 2, y1: 0, x2: w / 2, y2: 0, class: 'merge-sketch-axis'});
+  function colorOf(id){ var dn = (snap.dancers || []).find(function(x){ return x.id === baseDancerId(id); }); return dn ? dn.color : '#888'; }
+  Object.keys(pos).forEach(function(id){
+    if(g.ids.indexOf(id) === -1) el('circle', {cx: pos[id].x, cy: pos[id].y, r: 0.3, fill: colorOf(id), opacity: 0.35});
+  });
+  g.ids.forEach(function(id){
+    var p = pos[id], o = otherPos[id];
+    if(p && o) el('line', {x1: o.x, y1: o.y, x2: p.x, y2: p.y, stroke: colorOf(id), class: 'merge-sketch-move'});
+    if(o) el('circle', {cx: o.x, cy: o.y, r: 0.38, stroke: colorOf(id), class: 'merge-sketch-other'});
+    if(p) el('circle', {cx: p.x, cy: p.y, r: 0.45, fill: colorOf(id), class: 'merge-sketch-hit'});
+  });
+  return svg;
+}
 
 function describeConflictValue(path, val){
   if(val === undefined) return '(entfernt)';
