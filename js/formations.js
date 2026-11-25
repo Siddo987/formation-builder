@@ -486,15 +486,21 @@
     list.className = 'film-bars';
     var f = fIdx === undefined ? null : state.formations[fIdx], len = span[1] - span[0];
     var reached = f ? betweenTimes(fIdx).map(function(x){ return span[0] + x * len; }) : [], k = 0; // js/state.js
-    // A Zwischenposition: its number (click: pose it on the stage; drag: onto the dock's timeline) and
-    // its name, typed right here — clicking into the name poses it too.
+    // A Zwischenposition: its number (click: pose it on the stage) and its name, typed right here —
+    // clicking into the name poses it too. The row is dragged like a Bild card: onto a bar line here
+    // or onto the dock's timeline (#2265).
     function betweenRow(){
       var row = list.appendChild(document.createElement('div')), between = f.betweens[k], bIdx = k;
       row.className = 'film-bar-between';
-      var chipWrap = row.appendChild(buildBetweenChip(f, fIdx, bIdx, ', ziehen auf die Zeitleiste unten setzt ihren Zeitpunkt'));
-      chipWrap.draggable = true;
-      chipWrap.addEventListener('dragstart', function(e){ startBetweenDrag(e, fIdx, bIdx); });
-      chipWrap.addEventListener('dragend', endBetweenDrag);
+      row.appendChild(buildBetweenChip(f, fIdx, bIdx, ', ziehen auf einen Takt oder auf die Zeitleiste unten setzt ihren Zeitpunkt'));
+      row.draggable = true;
+      row.addEventListener('pointerdown', function(e){ row.draggable = !e.target.closest('input'); }); // a draggable row would drag instead of selecting text in the name
+      row.addEventListener('dragstart', function(e){
+        if(e.target !== row) return; // text dragged out of the name
+        row.classList.add('dragging');
+        startBetweenDrag(e, fIdx, bIdx);
+      });
+      row.addEventListener('dragend', function(){ row.classList.remove('dragging'); endBetweenDrag(); });
       var name = row.appendChild(document.createElement('input'));
       name.type = 'text';
       name.className = 'film-between-name';
@@ -1629,11 +1635,11 @@
     updatePlayButton();
   }
 
-  // Scrolls the Bilder list to Bild idx's card, gliding, only if it isn't in view yet; the phone's
-  // Ablauf follows the playhead itself (js/phone.js).
-  function revealFilmCard(idx){
-    var card = filmTrackEl.querySelectorAll('.film-card')[idx];
-    if(card && !phoneMq.matches) card.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  // Scrolls the Bilder list to Bild idx's card — with bIdx to its Zwischenposition bIdx — gliding, only
+  // if it isn't in view yet; the phone's Ablauf follows the playhead itself (js/phone.js).
+  function revealFilmCard(idx, bIdx){
+    var el = bIdx === undefined ? filmTrackEl.querySelectorAll('.film-card')[idx] : filmTrackEl.querySelector('.film-between-chip[data-f="' + idx + '"][data-b="' + bIdx + '"]'); // the one between the bars comes first
+    if(el && !phoneMq.matches) el.scrollIntoView({block: 'nearest', behavior: 'smooth'});
   }
 
   function selectFormation(idx){
@@ -1658,11 +1664,13 @@
     cardDrop = card ? {card: card, before: before} : null;
     if(card) card.classList.add(before ? 'drop-before' : 'drop-after');
   }
+  // A Zwischenposition the same (#2265), into whichever move that bar line falls in (moveBetweenTo).
   function filmBarDropAt(e){
-    var row = dragSourceId && e.target.closest && e.target.closest('.film-bar');
+    var row = (dragSourceId || betweenDragSrc) && e.target.closest && e.target.closest('.film-bar');
     if(!row) return null;
-    var idx = state.formations.findIndex(function(f){ return f.id === dragSourceId; }), r = row.getBoundingClientRect();
-    var after = e.clientY - r.top > r.height / 2, t = +(after ? row.dataset.end : row.dataset.t);
+    var r = row.getBoundingClientRect(), after = e.clientY - r.top > r.height / 2, t = +(after ? row.dataset.end : row.dataset.t);
+    if(betweenDragSrc) return isFinite(t) && betweenFits(betweenDragSrc, t, syncTimes()) ? {row: row, after: after, f: betweenDragSrc.f, b: betweenDragSrc.b, t: t} : null; // js/marker.js
+    var idx = state.formations.findIndex(function(f){ return f.id === dragSourceId; });
     return idx >= 0 && isFinite(t) && bildMarkMovable(idx) && bildMarkFits(idx, t) ? {row: row, after: after, idx: idx, t: t} : null;
   }
   function showFilmBarDrop(d){
@@ -1709,21 +1717,19 @@
       try{ e.dataTransfer.setData('text/plain', 'bw'); }catch(err){}
     }
   }
-  // true when the chip was dropped onto the dock's timeline (and moved there)
+  // true when the chip was dropped onto the dock's timeline or a bar line in the list (and moved there)
   function endBetweenDrag(){
-    var s = scrubDropped;
-    betweenDragSrc = scrubDropped = null;
+    var s = scrubDropped || filmBarDropped;
+    betweenDragSrc = scrubDropped = filmBarDropped = null;
     showScrubDrop(null);
+    showFilmBarDrop(null);
     if(s) moveBetweenTo(s.f, s.b, s.t); // js/marker.js
     return !!s;
   }
   function scrubDropAt(e){
     if(!isSyncActive() || !songDurationSec()) return null;
     var r = scrubTicksEl.getBoundingClientRect(), t = bildSnap(dockTimeAt((e.clientX - r.left) / r.width));
-    if(betweenDragSrc){
-      var k = moveAtTime(syncTimes(), t); // js/marker.js
-      return k >= 0 && bildMarkMovable(betweenDragSrc.f) && bildMarkMovable(k) ? {f: betweenDragSrc.f, b: betweenDragSrc.b, t: t} : null;
-    }
+    if(betweenDragSrc) return betweenFits(betweenDragSrc, t, syncTimes()) ? {f: betweenDragSrc.f, b: betweenDragSrc.b, t: t} : null; // js/marker.js
     var idx = dragSourceId ? state.formations.findIndex(function(f){ return f.id === dragSourceId; }) : -1;
     if(idx < 0 || !bildMarkMovable(idx)) return null;
     return bildMarkFree(idx, t, syncTimes()) ? {idx: idx, t: t} : null;

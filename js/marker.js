@@ -65,6 +65,20 @@
       if(pct < 15 || pct > 85) tick.classList.add(pct < 15 ? 'tip-start' : 'tip-end'); // and the name beside them
       scrubTicksEl.appendChild(tick);
     });
+    // Each Zwischenposition as a small green number above them, where it is reached; dragged like
+    // the Bilder (#2265).
+    if(sync && isFinite(dur) && dur > 0) state.formations.forEach(function(f, i){
+      if(i + 1 < n) betweenTimes(i).forEach(function(share, k){ // js/state.js
+        var pct = dockPct(times[i] + share * (times[i + 1] - times[i]));
+        if(pct < -0.5 || pct > 100.5) return;
+        var tick = scrubTicksEl.appendChild(document.createElement('span'));
+        tick.className = 'between';
+        tick.textContent = k + 1;
+        tick.dataset.f = i; tick.dataset.b = k;
+        tick.dataset.name = f.betweens[k].name || 'Zwischenposition ' + (k + 1);
+        tick.style.left = pct + '%';
+      });
+    });
     if(sync) loadWavePeaks();
     dockZoomBtns.forEach(function(b){ b.hidden = !sync; });
     if(typeof drawDockTimeline === 'function') drawDockTimeline(); // js/beats.js
@@ -74,8 +88,12 @@
   }
   songAudioEl.addEventListener('durationchange', updateSyncBadge);
 
+  // The Bild shown is marked — or the Zwischenposition being posed, alone, as in the list (#2078).
   function updateBildBar(){
-    Array.prototype.forEach.call(scrubTicksEl.children, function(el){ el.classList.toggle('active', +el.dataset.idx === state.activeIndex); });
+    var eb = editingBetween; // js/state.js
+    Array.prototype.forEach.call(scrubTicksEl.children, function(el){
+      el.classList.toggle('active', el.dataset.b === undefined ? !eb && +el.dataset.idx === state.activeIndex : !!eb && +el.dataset.f === eb.fIdx && +el.dataset.b === eb.bIdx);
+    });
   }
 
   /* Moving a Bild's mark by dragging: its number on the dock's timeline, its flag over the Bild-Marken
@@ -130,7 +148,18 @@
     for(var k = 0; k + 1 < times.length; k++) if(times[k] !== null && times[k + 1] !== null && times[k] < t && t < times[k + 1]) return k;
     return -1;
   }
-  // A Zwischenposition dragged onto the dock's timeline lands at t, in whichever move that falls in;
+  // Where Zwischenposition bw ({f, b}) may go at song time t: inside a move, both moves not held by
+  // someone else, and not onto the spot of another Zwischenposition (as a Bild not onto a Bild's).
+  function betweenFits(bw, t, times){
+    var k = moveAtTime(times, t);
+    if(k < 0 || !bildMarkMovable(bw.f) || !bildMarkMovable(k)) return false;
+    return !state.formations.some(function(f, i){
+      return i + 1 < times.length && betweenTimes(i).some(function(share, j){
+        return (i !== bw.f || j !== bw.b) && Math.abs(times[i] + share * (times[i + 1] - times[i]) - t) < 0.05;
+      });
+    });
+  }
+  // A Zwischenposition dragged onto the dock's timeline or a bar line in the list lands at t, in whichever move that falls in;
   // the other Zwischenpositionen of the moves involved keep their place (the spread ones get it as `at`).
   function moveBetweenTo(fromF, fromB, t){
     var times = syncTimes(), k = moveAtTime(times, t), b = (state.formations[fromF].betweens || [])[fromB];
@@ -149,18 +178,20 @@
     var pos = dst.filter(function(x){ var a = sanitizeBetweenAt(x.at); return a !== null && a < at; }).length;
     dst.splice(pos, 0, b);
     enterBetweenEdit(k, pos); // js/formations.js — saves, and list and stage show it there
+    revealFilmCard(k, pos);
     if(!markerBackdrop.hidden){ renderMarkerList(); updateMarkerWarnings(); }
   }
   // Pointer drag of el (a number at pctOf(time) % across) — onto the bar line or beat nearest the
-  // pointer (bildSnap, js/beats.js). A press that doesn't move 4 px stays a click.
-  function dragBildMark(e, el, idx, timeAt, pctOf, click){
-    if(!bildMarkMovable(idx)){ click(); return; }
-    var x0 = e.clientX, t = null, label = el.textContent, shown = syncTimes();
+  // pointer (bildSnap, js/beats.js). A press that doesn't move 4 px stays a click. bw: instead of
+  // Bild idx a Zwischenposition {f, b} (#2265), which may go into any move.
+  function dragBildMark(e, el, idx, timeAt, pctOf, click, bw){
+    if(!bildMarkMovable(bw ? bw.f : idx)){ click(); return; }
+    var x0 = e.clientX, t = null, label = bw ? el.dataset.name : el.textContent, shown = syncTimes();
     el.setPointerCapture(e.pointerId);
     function move(ev){
       if(t === null && Math.abs(ev.clientX - x0) < 4) return;
       var at = bildSnap(timeAt(ev.clientX));
-      if(!bildMarkFree(idx, at, shown)) return;
+      if(bw ? !betweenFits(bw, at, shown) : !bildMarkFree(idx, at, shown)) return;
       t = at;
       el.classList.add('dragging');
       el.style.left = pctOf(t) + '%';
@@ -171,7 +202,7 @@
       el.removeEventListener('pointerup', end);
       el.removeEventListener('pointercancel', end);
       if(t === null){ if(ev.type === 'pointerup') click(); }
-      else if(ev.type === 'pointerup') moveBildTo(idx, t);
+      else if(ev.type === 'pointerup'){ if(bw) moveBetweenTo(bw.f, bw.b, t); else moveBildTo(idx, t); }
       else{ updateSyncBadge(); if(!markerBackdrop.hidden) renderMarkerTimeline(); }
     }
     el.addEventListener('pointermove', move);
@@ -179,15 +210,18 @@
     el.addEventListener('pointercancel', end);
   }
   // A Bild's number on the dock's timeline (js/playback.js): a click jumps onto the Bild, in the Bilder
-  // list too (#2264); with the song in sync, dragging moves its mark.
+  // list too (#2264); with the song in sync, dragging moves its mark. A Zwischenposition's the same (#2265).
   function pressScrubTick(e, tick){
-    var idx = +tick.dataset.idx, dur = songDur();
-    function select(){ selectFormation(idx); revealFilmCard(idx); } // js/formations.js
+    var idx = +tick.dataset.idx, dur = songDur(), bw = tick.dataset.b === undefined ? null : {f: +tick.dataset.f, b: +tick.dataset.b};
+    function select(){
+      if(bw) enterBetweenEdit(bw.f, bw.b); else selectFormation(idx); // js/formations.js
+      revealFilmCard(bw ? bw.f : idx, bw ? bw.b : undefined);
+    }
     if(!isSyncActive() || !dur){ select(); return; }
     dragBildMark(e, tick, idx, function(x){
       var r = scrubTicksEl.getBoundingClientRect();
       return dockTimeAt((x - r.left) / r.width); // js/playback.js
-    }, dockPct, select);
+    }, dockPct, select, bw);
   }
 
   // Time markers should climb in Bild order. When they don't — hand-entered out of sequence, or a
