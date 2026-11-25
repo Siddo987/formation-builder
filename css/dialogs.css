@@ -3,7 +3,7 @@
    Rückfragen; Musik und Teilen & Export sind Seiten, deren Ansichten
    (.view) dieselben Bausteine nutzen. Am Handy als Blatt von unten.
    ===================================================================== */
-.import-error-inline{color:var(--danger);font-weight:600;}
+.import-error-inline,.settings-hint.import-error-inline{color:var(--danger);font-weight:600;}
 
 .modal-backdrop{
   position:fixed;inset:0;z-index:50;

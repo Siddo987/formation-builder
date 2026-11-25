@@ -59,9 +59,11 @@ function uploadMediaInChunks(blob, label, onProgress){
     fd.append('index', String(index));
     fd.append('chunk', chunk, 'chunk');
     return fetch('api/share/media_chunk.php', {method:'POST', body: fd})
-      .then(function(res){ if(!res.ok) throw new Error('chunk upload failed: HTTP ' + res.status); return res.json(); })
-      .then(function(data){
-        if(!data || !data.ok) throw new Error('chunk upload rejected');
+      .then(function(res){ return res.json().catch(function(){ return {}; }).then(function(data){ return {res: res, data: data || {}}; }); })
+      .then(function(r){
+        var data = r.data;
+        // The server's own words (too big, no disk space, too many uploads) instead of a bare code
+        if(!r.res.ok || !data.ok) throw new Error(data.error || 'Hochladen fehlgeschlagen (HTTP ' + r.res.status + ').');
         index++;
         if(onProgress) onProgress(label, Math.round((index / total) * 100));
         return sendNext();

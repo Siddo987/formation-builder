@@ -44,7 +44,13 @@
     return id;
   }
 
-  function showVideoStatus(msg){ videoStatus.hidden = !msg; videoStatus.textContent = msg || ''; }
+  // Errors in red and scrolled to: below a long list a grey line went unnoticed (#2266).
+  function showVideoStatus(msg, isError){
+    videoStatus.hidden = !msg;
+    videoStatus.textContent = msg || '';
+    videoStatus.classList.toggle('import-error-inline', !!(msg && isError));
+    if(msg && isError) videoStatus.scrollIntoView({block: 'nearest'});
+  }
   function localVideosKey(){ return 'videos:' + state.localId; }
   function videoResponse(res){
     return res.json().catch(function(){ return {}; }).then(function(data){
@@ -76,14 +82,15 @@
   function uploadVideoToShare(blob, name, mime, sections, label){
     return uploadMediaInChunks(blob, label, function(l, pct){ showVideoStatus(l + ' … ' + pct + ' %'); })
       .then(function(uploadId){
-        return postVideo({action: 'add', upload_id: uploadId, name: name, mime: mime || '', sections: JSON.stringify(sections)});
+        // filename: the server takes the stored ending from it (or mime), never from the display name
+        return postVideo({action: 'add', upload_id: uploadId, name: name, filename: blob.name || '', mime: mime || '', sections: JSON.stringify(sections)});
       });
   }
 
   function addVideoFile(file){
-    if(file.size > VIDEO_MAX_BYTES){ showVideoStatus('„' + file.name + '“ ist größer als 200 MB.'); return Promise.resolve(); }
+    if(file.size > VIDEO_MAX_BYTES){ showVideoStatus('„' + file.name + '“ ist größer als 200 MB.', true); return Promise.resolve(); }
     if(!/^video\//.test(file.type) && !/\.(mp4|m4v|mov|webm|ogv|mkv)$/i.test(file.name)){
-      showVideoStatus('„' + file.name + '“ ist keine Videodatei.'); return Promise.resolve();
+      showVideoStatus('„' + file.name + '“ ist keine Videodatei.', true); return Promise.resolve();
     }
     var name = file.name.replace(/\.[^.]+$/, '') || 'Video';
     var sections = activeSectionId() ? [activeSectionId()] : [];
@@ -92,7 +99,7 @@
     // uploaded; api/share/videos.php checks it again.
     return Promise.all([fileSha256(file), withHashes(videos)]).then(function(r){
       var hash = r[0], dup = hash && videos.filter(function(v){ return v.sha256 === hash; })[0];
-      if(dup){ showVideoStatus('„' + file.name + '“ ist schon da – als „' + dup.name + '“.'); return; }
+      if(dup){ showVideoStatus('„' + file.name + '“ ist schon da – als „' + dup.name + '“.', true); return; }
       if(state.sharedId){
         return uploadVideoToShare(file, name, file.type, sections, 'Lädt „' + name + '“ hoch').then(function(list){ videos = list; });
       }
@@ -129,7 +136,7 @@
       : changeLocalVideos(function(list){
           return list.map(function(x){ return x.id === v.id ? Object.assign({}, x, {name: name, sections: sections}) : x; });
         });
-    return done.then(function(list){ videos = list; renderVideos(); }, function(err){ showVideoStatus(err.message); renderVideos(); });
+    return done.then(function(list){ videos = list; renderVideos(); }, function(err){ showVideoStatus(err.message, true); renderVideos(); });
   }
   function deleteVideo(v){
     if(playingId === v.id) stopVideo();
@@ -138,7 +145,7 @@
       : idbDelete('video:' + v.id).then(function(){
           return changeLocalVideos(function(list){ return list.filter(function(x){ return x.id !== v.id; }); });
         });
-    return done.then(function(list){ videos = list; renderVideos(); }, function(err){ showVideoStatus(err.message); });
+    return done.then(function(list){ videos = list; renderVideos(); }, function(err){ showVideoStatus(err.message, true); });
   }
 
   function videoUrl(v){
@@ -168,7 +175,7 @@
       videoPlayer.hidden = false;
       renderVideos();
       videoEl.play().catch(function(){});
-    }, function(err){ showVideoStatus(err.message); });
+    }, function(err){ showVideoStatus(err.message, true); });
   }
 
   function fmtVideoSize(bytes){ return bytes >= 1048576 ? (bytes / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB'; }
@@ -277,7 +284,7 @@
     videoList.textContent = 'Lädt …';
     (state.sharedId ? moveLocalVideosToShare() : Promise.resolve())
       .then(loadVideos)
-      .then(function(list){ videos = list; renderVideos(); }, function(err){ videoList.textContent = ''; showVideoStatus(err.message); });
+      .then(function(list){ videos = list; renderVideos(); }, function(err){ videoList.textContent = ''; showVideoStatus(err.message, true); });
   }
   function closeVideos(){
     stopVideo();
@@ -304,7 +311,7 @@
         });
       }, Promise.resolve());
     }).then(function(){ showVideoStatus(''); }, function(err){
-      showVideoStatus('Lokale Videos konnten nicht hochgeladen werden: ' + err.message);
+      showVideoStatus('Lokale Videos konnten nicht hochgeladen werden: ' + err.message, true);
     }).then(function(){ movingVideos = null; });
     return movingVideos;
   }
@@ -352,6 +359,6 @@
     videoFileInput.value = '';
     videoAddBtn.disabled = true;
     files.reduce(function(p, f){ return p.then(function(){ return addVideoFile(f); }); }, Promise.resolve())
-      .then(function(){ if(videoStatus.textContent.indexOf('…') !== -1) showVideoStatus(''); }, function(err){ showVideoStatus(err.message); })
+      .then(function(){ if(videoStatus.textContent.indexOf('…') !== -1) showVideoStatus(''); }, function(err){ showVideoStatus(err.message, true); })
       .then(function(){ videoAddBtn.disabled = false; renderVideos(); });
   });

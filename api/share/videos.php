@@ -7,7 +7,8 @@
  *
  * GET  ?id=…&t=…  -> {videos: [{id, name, mime, size, sections, created_at, url, sha256}], can_edit}
  * POST id, edit_token, action =
- *   add    : upload_id (Stücke über media_chunk.php), name, sections (JSON-Liste) — höchstens 200 MB,
+ *   add    : upload_id (Stücke über media_chunk.php), name, filename (Original-Dateiname, nur für die
+ *            Endung), mime, sections (JSON-Liste) — höchstens 200 MB,
  *            dieselbe Datei (SHA-256) nur einmal je Choreo (409)
  *   update : video_id, name, sections
  *   delete : video_id
@@ -18,6 +19,7 @@ require_once __DIR__ . '/../lib/account.php';
 require_once __DIR__ . '/_media.php';
 
 const VIDEO_EXTS = ['mp4', 'm4v', 'mov', 'webm', 'ogv', 'mkv'];
+const VIDEO_MIME_EXTS = ['video/mp4' => 'mp4', 'video/x-m4v' => 'm4v', 'video/quicktime' => 'mov', 'video/webm' => 'webm', 'video/ogg' => 'ogv', 'video/x-matroska' => 'mkv'];
 
 db_ensure_schema();
 
@@ -59,6 +61,18 @@ function video_sections(): string {
     return json_encode(array_values(array_unique($ids)));
 }
 
+/** The stored ending, always one of VIDEO_EXTS (uploads/ is served directly): from the original file
+ *  name, else the type; null if neither looks like a video. Not from `name`: that's the display name
+ *  without its ending, and „Aufnahme 12.35.40“ would give „40“ (#2266). Phones often send no or an odd
+ *  type (video/3gpp, octet-stream) — those are stored as .mp4, as before. */
+function video_ext(): ?string {
+    $fromName = strtolower(pathinfo((string) ($_POST['filename'] ?? ''), PATHINFO_EXTENSION));
+    if (in_array($fromName, VIDEO_EXTS, true)) return $fromName;
+    $mime = strtolower(trim((string) ($_POST['mime'] ?? '')));
+    if (isset(VIDEO_MIME_EXTS[$mime])) return VIDEO_MIME_EXTS[$mime];
+    return $mime === '' || $mime === 'application/octet-stream' || strncmp($mime, 'video/', 6) === 0 ? 'mp4' : null;
+}
+
 function video_name(): string {
     $name = trim((string) ($_POST['name'] ?? ''));
     return mb_substr($name === '' ? 'Video' : $name, 0, 200);
@@ -81,8 +95,8 @@ if ($action === 'add') {
     $sections = video_sections();
     $file = share_resolve_incoming(null, $uploadId, $name);
     if (!$file || !$file['size']) json_error('Video fehlt', 400);
-    $ext = share_media_safe_ext(['type' => (string) ($_POST['mime'] ?? '')] + $file, 'mp4');
-    if (!in_array($ext, VIDEO_EXTS, true)) {
+    $ext = video_ext();
+    if ($ext === null) {
         @unlink($file['tmp_name']);
         json_error('Das ist keine Videodatei (erlaubt: ' . implode(', ', VIDEO_EXTS) . ').', 415);
     }
