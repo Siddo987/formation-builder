@@ -801,25 +801,12 @@
     });
   }
 
-  // Pure (DOM-independent) equivalent of formations.js's renumberFilmCategories() — the running
-  // "N." a named section gets (a repeat of the same name elsewhere starts its own count), plus
-  // which section text is actually in effect at a given Bild (a blank category just continues
-  // whatever section came before it). The video export has no filmstrip DOM to read the numbers
-  // back off of, so this recomputes them straight from state.formations.
+  // The Abschnitt in effect at a Bild, „2. Tango“ ('' before the first) — from bildAbschnitte() in
+  // js/beats.js: the music's sections (#2274), else the Bilder's own Abschnitt names.
   function categoryLabelAt(idx){
-    var counts = {}, prevKey = null, effectiveText = '', num = 0;
-    for(var i = 0; i <= idx; i++){
-      var f = state.formations[i];
-      var text = f && f.category ? f.category.trim() : '';
-      if(text){
-        var key = text.toLowerCase();
-        if(key !== prevKey) counts[key] = (counts[key] || 0) + 1;
-        prevKey = key;
-        effectiveText = text;
-        num = counts[key];
-      }
-    }
-    return effectiveText ? (num + '. ' + effectiveText) : '';
+    var label = '';
+    bildAbschnitte().forEach(function(a){ if(a.idx <= idx) label = a.label; });
+    return label;
   }
 
   // Width of the left info panel in the standard landscape layout (defaultVideoLayout below) —

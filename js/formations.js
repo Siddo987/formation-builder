@@ -1504,6 +1504,7 @@
       var f = state.formations[i], t = f ? formationTime(f) : null, el = card.querySelector('.film-mark');
       if(el) el.textContent = t === null ? '' : barLineLabel(t) || formatTime(t); // js/beats.js, js/marker.js
     });
+    renumberFilmCategories(); // with music a moved mark or section can move an Abschnitt (#2274)
   }
 
   // Recomputes each section-start badge's running number without touching the
@@ -1522,11 +1523,39 @@
   // instead of left blank.
   function renumberFilmCategories(){
     var wraps = filmTrackEl.querySelectorAll('.film-category');
+    if(state.music){
+      // With music the Abschnitte are the Musik page's sections, named there (#2274): here they're
+      // only shown, on the Bild each starts with (bildAbschnitte() in js/beats.js).
+      var starts = {};
+      bildAbschnitte().forEach(function(a){ starts[a.idx] = a; });
+      wraps.forEach(function(wrap, i){
+        var a = starts[i], numEl = wrap.querySelector('.film-category-num'), input = wrap.querySelector('.film-category-input');
+        numEl.hidden = !a;
+        numEl.textContent = a ? a.label.slice(0, a.label.indexOf('.') + 1) : '';
+        input.value = a ? a.name : '';
+        input.readOnly = true;
+        input.tabIndex = -1;
+        input.placeholder = '';
+        input.title = 'Abschnitte und ihre Namen legst du auf der Musik-Seite fest.';
+        input.setAttribute('aria-label', a ? 'Abschnitt ' + a.label : 'Gehört zum Abschnitt davor');
+        wrap.classList.toggle('has-category', !!a);
+      });
+      return;
+    }
     var counts = {}; // normalized section name -> how many separate runs of that name seen so far
     var prevKey = null; // the previous Bild's own effective (non-blank) category, normalized
     wraps.forEach(function(wrap, i){
       var f = state.formations[i];
-      var numEl = wrap.querySelector('.film-category-num');
+      var numEl = wrap.querySelector('.film-category-num'), input = wrap.querySelector('.film-category-input');
+      if(input.readOnly && f){ // the music was just removed: back to the Bild's own, editable name
+        input.readOnly = false;
+        input.removeAttribute('tabindex');
+        input.placeholder = '+ Abschnitt';
+        input.title = '';
+        input.value = f.category || '';
+        input.setAttribute('aria-label', 'Abschnitt ab Bild "' + f.name + '" (leer = gehört noch zum vorherigen Abschnitt)');
+        wrap.classList.toggle('has-category', !!f.category);
+      }
       var text = f && f.category ? f.category.trim() : '';
       if(text){
         var key = text.toLowerCase();

@@ -86,6 +86,11 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
        the section's end after it.
      phrases: {time of a bar's 1: its Phrasierung ("QQS+")}, so it moves along when the beats do.
      figures: the same for the bar's Figur ("Natural Turn"); left out while there is none.
+     A section's name (#2274, sections[k].name): set on the Musik page where it shall not just be
+       called by its dance; it names the Abschnitt everywhere (Bilder list, Ablauf, PDF, video). The
+       Bilder belong to the section their mark lies in — no Abschnitt names of their own any more.
+     named: true once the names live in the sections. Music from before took its names from the
+       Bilder (f.category): namesFromAbschnitte() hands them over once, then they are no longer read.
      sanitizeMusic(src) reads beats and music from a project (localStorage, .stg, share payload,
      history snapshot) and returns them checked: {beats, music}; 1s and Phrasierung that are not on a
      beat (a merge paired them with other beats) are dropped. Projects from before keep src.bars
@@ -96,6 +101,38 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
   // The beats with every cut as one: stored beats closer than CUT_BEAT_GAP to a cut give way to it
   // (they come back when the cut moves away). A section without beats of its own gets none.
   var CUT_BEAT_GAP = 0.12;
+  var SEC_NAME_MAX = 40; // like a Bild's Abschnitt name was
+  // A Bild reached this little before a cut is reached at it: it starts the section after the cut.
+  function sectionIndexAt(sections, t){
+    for(var k = sections.length - 1; k > 0; k--) if(t + CUT_BEAT_GAP >= sections[k].t) return k;
+    return 0;
+  }
+  // Music from before #2274: each section takes the name its Bilder gave it (the first Abschnitt name
+  // within it; for one without a dance of its own, the name its first Bild went on under) where that
+  // isn't just its dance — so the Abschnitte read as before. A Bild without a mark: where the one
+  // before it is.
+  function namesFromAbschnitte(sections, formations){
+    var own = {}, went = {}, t = 0, current = '';
+    formations.forEach(function(f){
+      if(!f) return;
+      if(typeof f.time === 'number' && isFinite(f.time) && f.time >= 0) t = f.time;
+      var name = typeof f.category === 'string' ? f.category.trim() : '', k = sectionIndexAt(sections, t);
+      if(name) current = name;
+      if(name && !(k in own)) own[k] = name;
+      if(current && !(k in went)) went[k] = current;
+    });
+    sections.forEach(function(s, k){
+      var d = danceByKey(s.dance), name = own[k] || (d ? '' : went[k] && (plainDance(went[k]) || {name: went[k]}).name) || '';
+      if(name && !(d && plainDance(name) === d) && name.toLowerCase() !== (s.dance === DANCE_OTHER ? 'anderer tanz' : '')) s.name = name.slice(0, SEC_NAME_MAX);
+    });
+  }
+  // The dance a name only spells its own way („Chacha“, „Quickstepp“, „Wiener“), else null — those
+  // become the dance's name, so „1. Chacha“ and a later „Cha-Cha-Cha“ count as one dance.
+  // shortcut: „only spells“ = names the dance and is at most 2 letters longer, no real word check.
+  function plainDance(name){
+    var d = danceOfName(name);
+    return d && name.length <= d.name.length + 2 ? d : null;
+  }
   function beatsWithCuts(beats, sections){
     if(!beats || !sections || sections.length < 2) return beats;
     var out = beats;
@@ -118,9 +155,12 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
         if(secs.length && t - secs[secs.length - 1].t < 0.5) return;
         if(s.dance === DANCE_OTHER || danceByKey(s.dance)) out.dance = s.dance;
         if(typeof s.per === 'number' && s.per >= 1 && s.per <= 12) out.per = Math.round(s.per);
+        var name = typeof s.name === 'string' ? s.name.replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, SEC_NAME_MAX) : '';
+        if(name) out.name = name;
         secs.push(out);
       });
     if(!secs.length) secs.push({t: 0});
+    if(!m.named && Array.isArray(src.formations)) namesFromAbschnitte(secs, src.formations);
     on = new Set(beatsWithCuts(beats, secs) || []);
     // A 1 or Phrasierung on a beat that gave way to a cut goes onto the cut.
     function onBeat(t){
@@ -132,7 +172,7 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
       t = onBeat(typeof t === 'number' ? Math.round(t * 1000) / 1000 : NaN);
       if(t !== null && ones.indexOf(t) === -1) ones.push(t);
     });
-    out = {sections: secs.slice(0, 200), ones: ones.sort(function(a, b){ return a - b; })};
+    out = {sections: secs.slice(0, 200), ones: ones.sort(function(a, b){ return a - b; }), named: true};
     Object.keys(BAR_TEXTS).forEach(function(key){
       var src = m[key], texts = {};
       if(src && typeof src === 'object') Object.keys(src).forEach(function(k){
@@ -195,7 +235,7 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
         if(list[k].p) phrases[own[i]] = list[k].p;
       });
     });
-    return sanitizeMusic({beats: all, music: {sections: secs.map(function(s){
+    return sanitizeMusic({beats: all, formations: formations, music: {sections: secs.map(function(s){
       var out = {t: s.t};
       if(s.dance) out.dance = s.dance.key;
       if(s.per !== (s.dance ? s.dance.per : 4)) out.per = s.per;

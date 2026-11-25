@@ -2,8 +2,8 @@
 
 /* ---------- Videos zu Abschnitten (#2092) ----------
    Schritte zum Nachtanzen: ein Video gehört zu einem oder mehreren Abschnitten, gemerkt über die Id
-   des Bilds, mit dem der Abschnitt beginnt (f.category). Eigener Bereich neben der Choreo, nicht im
-   Verlauf. Geteilte Choreo: auf dem Server (api/share/videos.php), für alle mit dem Link sichtbar.
+   des Bilds, mit dem der Abschnitt beginnt (bildAbschnitte() in js/beats.js). Eigener Bereich neben
+   der Choreo, nicht im Verlauf. Geteilte Choreo: auf dem Server (api/share/videos.php), für alle mit dem Link sichtbar.
    Lokale Choreo: im IndexedDB dieses Geräts (Liste unter 'videos:<localId>', jede Datei unter
    'video:<id>'); beim Teilen werden sie hochgeladen (moveLocalVideosToShare). */
 
@@ -24,18 +24,17 @@
   var videos = [], videosCanEdit = true, playingId = null;
   var blobUrls = {}; // local videos: id -> object URL, released when the dialog closes
 
-  // A Bild whose category differs from the one before starts an Abschnitt, numbered per dance like
-  // the film strip does it (renumberFilmCategories in js/formations.js): „1. Tango“, „2. Tango“.
+  // The Abschnitte as the Bilder list shows them („1. Tango“, bildAbschnitte() in js/beats.js), each
+  // known by the id of its first Bild.
   function videoSections(){
-    var out = [], counts = {}, prev = null;
-    state.formations.forEach(function(f, i){
-      var key = (f.category || '').trim().toLowerCase();
-      if(!key || key === prev) return; // blank or the same name again: still the same Abschnitt
-      counts[key] = (counts[key] || 0) + 1;
-      prev = key;
-      out.push({id: f.id, name: counts[key] + '. ' + f.category.trim(), idx: i});
-    });
-    return out;
+    return bildAbschnitte().map(function(a){ return {id: state.formations[a.idx].id, name: a.label, idx: a.idx}; });
+  }
+  // A video keeps an Abschnitt as a Bild's id: the Abschnitt that Bild lies in now — with music the
+  // sections may begin a Bild earlier or later than their Bild once did (#2274).
+  function sectionOf(bildId, secs){
+    var i = state.formations.findIndex(function(f){ return f.id === bildId; }), id = bildId;
+    if(i >= 0) secs.forEach(function(s){ if(s.idx <= i) id = s.id; });
+    return id;
   }
   // The Abschnitt of the active Bild — a new video goes there first.
   function activeSectionId(){
@@ -184,7 +183,7 @@
     var secs = videoSections(), order = {};
     secs.forEach(function(s, i){ order[s.id] = i; });
     var firstSec = function(v){
-      var idx = v.sections.map(function(id){ return id in order ? order[id] : 1e6; });
+      var idx = v.sections.map(function(id){ id = sectionOf(id, secs); return id in order ? order[id] : 1e6; });
       return idx.length ? Math.min.apply(null, idx) : 1e6;
     };
     var list = videos.slice().sort(function(a, b){ return firstSec(a) - firstSec(b); });
@@ -194,7 +193,9 @@
     if(!list.length){
       var empty = document.createElement('p');
       empty.className = 'settings-hint';
-      empty.textContent = 'Noch keine Videos.' + (secs.length ? '' : ' Tipp: Mit „+ Abschnitt“ an einem Bild legst du Abschnitte an, denen du Videos zuordnen kannst.');
+      empty.textContent = 'Noch keine Videos.' + (secs.length ? '' : state.music
+        ? ' Tipp: Auf der Musik-Seite legst du mit Grenzen und Tänzen Abschnitte an, denen du Videos zuordnen kannst.'
+        : ' Tipp: Mit „+ Abschnitt“ an einem Bild legst du Abschnitte an, denen du Videos zuordnen kannst.');
       videoList.appendChild(empty);
       return;
     }
@@ -250,7 +251,7 @@
       var chips = document.createElement('div');
       chips.className = 'video-sections';
       secs.forEach(function(s){
-        var on = v.sections.indexOf(s.id) !== -1;
+        var on = v.sections.some(function(id){ return sectionOf(id, secs) === s.id; });
         if(!on && !videosCanEdit) return;
         var chip = document.createElement(videosCanEdit ? 'button' : 'span');
         chip.className = 'video-chip' + (on ? ' on' : '');
@@ -260,7 +261,7 @@
           chip.type = 'button';
           chip.setAttribute('aria-pressed', on ? 'true' : 'false');
           chip.addEventListener('click', function(){
-            var next = on ? v.sections.filter(function(id){ return id !== s.id; }) : v.sections.concat([s.id]);
+            var next = on ? v.sections.filter(function(id){ return sectionOf(id, secs) !== s.id; }) : v.sections.concat([s.id]);
             updateVideo(v, {sections: next});
           });
         }

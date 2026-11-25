@@ -58,7 +58,7 @@
     c = musicMemo = {beats: state.beats, music: state.music, dur: dur, all: all, bars: [], starts: new Set()};
     c.secs = list.map(function(s, k){
       var start = k ? s.t : 0, end = k + 1 < list.length ? list[k + 1].t : (dur || Infinity), d = danceByKey(s.dance);
-      var sec = {k: k, start: start, end: end, key: s.dance || '', dance: d, per: s.per || (d ? d.per : 4), beats: all.slice(lowerBound(all, start), lowerBound(all, end))};
+      var sec = {k: k, start: start, end: end, key: s.dance || '', dance: d, name: s.name || '', per: s.per || (d ? d.per : 4), beats: all.slice(lowerBound(all, start), lowerBound(all, end))};
       var b = sec.beats, per = sec.per, at = [];
       sec.ones = (m ? m.ones : []).filter(function(t){ return inRange(t, start, end); });
       var idx = sec.ones.map(function(t){ return b.indexOf(t); }).filter(function(i){ return i >= 0; });
@@ -91,7 +91,31 @@
   }
   function barOf(t){ return music().bars.filter(function(b){ return b.t === t; })[0] || null; }
   function danceLabel(sec){ return sec.dance ? sec.dance.name : sec.key === DANCE_OTHER ? 'anderer Tanz' : ''; }
-  function secTitle(sec){ var d = danceLabel(sec); return 'Abschnitt ' + (sec.k + 1) + (d ? ' (' + d + ')' : ''); }
+  // What a section is called (#2274): its own name from the Musik page, else its dance.
+  function secName(sec){ return sec.name || danceLabel(sec); }
+  function secTitle(sec){ var d = secName(sec); return 'Abschnitt ' + (sec.k + 1) + (d ? ' (' + d + ')' : ''); }
+  /* The Abschnitte as the Bilder list, Ablauf, PDF, video and videos show them: [{idx, name, label}] —
+     idx: its first Bild, label: „2. Tango“, counted per name (the same name right after goes on).
+     With music (#2274) a Bild belongs to the section its mark lies in (sectionIndexAt: one reached
+     right at a cut starts the next) and the Abschnitt has the section's name; without, a Bild's own
+     Abschnitt text (f.category) starts one, as before. */
+  function bildAbschnitte(){
+    var out = [], counts = {}, prev = null, times = state.music ? syncTimes() : null, t = 0; // js/stage.js
+    var secs = state.music ? music().secs : null, cuts = secs && secs.map(function(sec){ return {t: sec.start}; });
+    state.formations.forEach(function(f, i){
+      var name;
+      if(secs){
+        if(times[i] !== null) t = times[i];
+        name = secName(secs[sectionIndexAt(cuts, t)]);
+      }else name = (f.category || '').trim();
+      var key = name.toLowerCase();
+      if(!name || key === prev) return; // nameless: still the Abschnitt before
+      counts[key] = (counts[key] || 0) + 1;
+      prev = key;
+      out.push({idx: i, name: name, label: counts[key] + '. ' + name});
+    });
+    return out;
+  }
   function secTitles(list){ return list.map(secTitle).join(', '); }
   // A section's tempo from its beats: {text, off}; off: outside its dance's tempo — detection heard
   // half or double time, or the dance is another one. null with fewer than 5 beats.
@@ -108,11 +132,11 @@
   // A copy of m (state.music by default) to change.
   function musicCopy(m){
     if(m === undefined) m = state.music;
-    return {sections: m ? m.sections.map(function(s){ return Object.assign({}, s); }) : [{t: 0}], ones: m ? m.ones.slice() : [], phrases: m ? Object.assign({}, m.phrases) : {}, figures: m ? Object.assign({}, m.figures) : {}};
+    return {sections: m ? m.sections.map(function(s){ return Object.assign({}, s); }) : [{t: 0}], ones: m ? m.ones.slice() : [], phrases: m ? Object.assign({}, m.phrases) : {}, figures: m ? Object.assign({}, m.figures) : {}, named: !!(m && m.named)};
   }
   // Every change ends here. live: true during a drag (saved when it ends), 'soon' while typing.
   function setMusic(beats, m, live){
-    var mu = sanitizeMusic({beats: beats, music: m}); // 1s and Phrasierung only where a beat is
+    var mu = sanitizeMusic({beats: beats, music: m, formations: state.formations}); // 1s and Phrasierung only where a beat is; the Bilder name new sections (#2274)
     state.beats = mu.beats;
     state.music = mu.music;
     if(live === 'soon') saveStateDebounced(); else if(!live) saveState();
@@ -792,6 +816,16 @@
       sel.add(new Option('anderer Tanz', DANCE_OTHER));
       sel.value = sec.key;
       sel.addEventListener('change', function(){ setDance(sec.k, sel.value); });
+      // The Abschnitt's name where it shall not just be called by its dance (#2274) — shown everywhere.
+      var nm = row.appendChild(document.createElement('input'));
+      nm.type = 'text'; nm.maxLength = SEC_NAME_MAX; nm.spellcheck = false;
+      nm.className = 'coord-input mt-sec-name';
+      nm.value = sec.name;
+      nm.placeholder = 'Eigener Name';
+      nm.title = 'Name des Abschnitts in Bildern, Ablauf, PDF und Video – leer: der Tanz';
+      nm.setAttribute('aria-label', 'Name von Abschnitt ' + n + ' (leer: der Tanz)');
+      nm.addEventListener('change', function(){ setSecName(sec.k, nm.value); });
+      nm.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); nm.blur(); } });
       if(mtStep >= 3){
         var per = row.appendChild(document.createElement('label'));
         per.className = 'mt-sec-per';
@@ -868,6 +902,12 @@
     if(key) s.dance = key; else delete s.dance;
     delete s.per; // the new dance's beats per bar
     mtSay(had ? 'Tanz geändert. Passen die Schläge oder die 1 hier nicht mehr, in Schritt 2 „Neu erkennen“.' : '');
+    setMusic(state.beats, m);
+  }
+  function setSecName(k, value){
+    var m = musicCopy(), s = m.sections[k], name = (value || '').replace(/\s+/g, ' ').trim();
+    if(!s) return;
+    if(name && name.toLowerCase() !== danceLabel(music().secs[k]).toLowerCase()) s.name = name; else delete s.name; // the dance's own name needs none
     setMusic(state.beats, m);
   }
   function setPer(k, value){
@@ -1207,7 +1247,7 @@
       if(b < 0 || a > W) return;
       g.fillStyle = v(SEC_COLORS[sec.k % 3][1]); g.fillRect(a, 0, b - a, top);
       if(sec.k){ g.fillStyle = v('--line-strong'); g.fillRect(Math.round(a), 0, 1, H); }
-      var name = (sec.k + 1) + (danceLabel(sec) ? ' · ' + danceLabel(sec) : '') + (sec.bars.length ? ' · ' + sec.bars.length + ' Takte' : '');
+      var name = (sec.k + 1) + (secName(sec) ? ' · ' + secName(sec) : '') + (sec.bars.length ? ' · ' + sec.bars.length + ' Takte' : '');
       g.fillStyle = v('--ink-2');
       a = Math.max(0, a); // a section begun left of the view keeps its name in sight
       if(b - a > 24){ g.save(); g.beginPath(); g.rect(a, 0, b - a - 4, top); g.clip(); g.fillText(name, a + 5, top / 2 + 1); g.restore(); }
@@ -1243,7 +1283,7 @@
       g.fillStyle = col.wash[sec.k % 3]; g.fillRect(a, 0, b - a, H);
       if(sec.k){ g.fillStyle = col.split; g.fillRect(a - 1, 0, 2, H); }
       g.fillStyle = col.sec[sec.k % 3];
-      if(b - a > 14) g.fillText(String(sec.k + 1) + (b - a > 90 && danceLabel(sec) ? ' ' + danceLabel(sec) : ''), a + 4, 11);
+      if(b - a > 14) g.fillText(String(sec.k + 1) + (b - a > 90 && secName(sec) ? ' ' + secName(sec) : ''), a + 4, 11);
     });
     g.fillStyle = col.ink3; g.globalAlpha = 0.7;
     drawWave(g, 0, dur, W, 14, H - 16);
@@ -1303,7 +1343,7 @@
         g.fillRect(a - (on ? 2.5 : 1.5), 0, on ? 5 : 3, H);
       }
       g.fillStyle = col.sec[sec.k % 3]; g.font = '700 11px ' + col.font;
-      var label = (sec.k + 1) + (danceLabel(sec) ? ' ' + danceLabel(sec) : ''), lx = Math.max(a, 0) + 6;
+      var label = (sec.k + 1) + (secName(sec) ? ' ' + secName(sec) : ''), lx = Math.max(a, 0) + 6;
       if(b - lx > g.measureText(label).width + 4) g.fillText(label, lx, H - 5);
     });
     if(mtSel !== null && mtSel >= v.t0 - 0.1 && mtSel <= v.t1 + 0.1){
