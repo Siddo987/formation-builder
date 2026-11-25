@@ -842,11 +842,19 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
   var PROJECT_INDEX_KEY = 'aufstellung-projects'; // localIds, most recently saved first
   var MAX_LOCAL_PROJECTS = 12;
   function projectStorageKey(id){ return STORAGE_KEY + ':' + id; }
+  // Each history entry keeps the project it showed (history.state.project), so Back/Forward bring
+  // that one back instead of whichever this tab opened last (#2268).
+  function markTabProject(id){
+    try{ sessionStorage.setItem(TAB_PROJECT_KEY, id); }catch(e){}
+    try{ if(!history.state || history.state.project !== id) history.replaceState(Object.assign({}, history.state, {project: id}), ''); }catch(e){}
+  }
+  var tabSavedAt = 0; // savedAt of the save this page last read or wrote — see the pageshow check below
 
   function loadState(){
     try{
-      var tabId = null, openId = null, copyId = null;
+      var tabId = null, openId = null, copyId = null, entryId = null;
       try{ tabId = sessionStorage.getItem(TAB_PROJECT_KEY); }catch(e){}
+      try{ entryId = history.state && history.state.project; }catch(e){}
       // ?project=<localId>: the "Öffnen" list (js/export.js) reloads the page into that project;
       // ?neu: „Neue Choreo“ does, into a fresh one — ?neu=leer an empty one, ?neu=kopie&von=<localId>
       // a copy of that project under the new localId `id` (its logo/song are already filed there).
@@ -860,10 +868,12 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
         openId = params.get(copyId ? 'von' : 'project');
       }catch(e){}
       var raw = copyId ? localStorage.getItem(projectStorageKey(openId)) : (openId && localStorage.getItem(projectStorageKey(openId))) ||
-        (tabId && localStorage.getItem(projectStorageKey(tabId))) || localStorage.getItem(STORAGE_KEY);
+        (entryId && localStorage.getItem(projectStorageKey(entryId))) || (tabId && localStorage.getItem(projectStorageKey(tabId))) ||
+        localStorage.getItem(STORAGE_KEY);
       if(!raw) return defaultState();
       var parsed = JSON.parse(raw);
       if(!parsed || !parsed.dancers || !parsed.formations || !parsed.formations.length) return defaultState();
+      tabSavedAt = typeof parsed.savedAt === 'number' ? parsed.savedAt : 0;
       if(typeof parsed.tempo !== 'number') parsed.tempo = 50;
       if(typeof parsed.activeIndex !== 'number' || parsed.activeIndex >= parsed.formations.length) parsed.activeIndex = 0;
       if(typeof parsed.projectName !== 'string' || !parsed.projectName.trim()) parsed.projectName = 'Meine Formation';
@@ -961,7 +971,8 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
   function writeLocalProject(){
     if(tabResting) return;
     var id = state.localId, json;
-    try{ sessionStorage.setItem(TAB_PROJECT_KEY, id); }catch(e){}
+    markTabProject(id);
+    tabSavedAt = Date.now();
     try{
       json = JSON.stringify({
         projectName: state.projectName,
@@ -984,7 +995,7 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
         shareEditToken: state.shareEditToken,
         shareReadOnly: state.shareReadOnly,
         localId: id,
-        savedAt: Date.now()
+        savedAt: tabSavedAt
       });
     }catch(e){ return; }
     var index = readProjectIndex();
@@ -1076,6 +1087,15 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
   function flushSaveOnHide(){ if(document.visibilityState === 'hidden') saveStateDebounced.flush(); }
   document.addEventListener('visibilitychange', flushSaveOnHide);
   window.addEventListener('pagehide', function(){ saveStateDebounced.flush(); });
+  // Back/Forward can bring this page back from the browser's cache with the project as it was then,
+  // while a later page of this tab has saved it since: reload it from the newer save instead of
+  // overwriting that with the old copy on the next edit (#2268).
+  window.addEventListener('pageshow', function(e){
+    if(!e.persisted) return;
+    var saved = null;
+    try{ saved = JSON.parse(localStorage.getItem(projectStorageKey(state.localId))); }catch(err){}
+    if(saved && typeof saved.savedAt === 'number' && saved.savedAt > tabSavedAt) location.reload();
+  });
 
   /* ---------- IndexedDB persistence for logo/song blobs (too large/binary for localStorage) ---------- */
   var IDB_NAME = 'aufstellung-blobs';
@@ -1254,13 +1274,13 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
       if(!params.has('project') && !params.has('neu')) return;
       ['project', 'neu', 'von', 'id'].forEach(function(k){ params.delete(k); });
       var rest = params.toString();
-      history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+      history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
     }catch(e){}
   })();
   // A save from before per-tab projects, or a brand-new project: file it under this tab right away,
   // so a reload before the first edit still finds it.
   try{ if(!localStorage.getItem(projectStorageKey(state.localId))) writeLocalProject(); }catch(e){}
-  try{ sessionStorage.setItem(TAB_PROJECT_KEY, state.localId); }catch(e){}
+  markTabProject(state.localId);
   // Once every script is in: a fast IndexedDB answer could otherwise land before main.js defines
   // applySongSource (or stage.js updateStageLogo).
   // js/share.js waits on it before committing a reloaded copy with unsaved edits.

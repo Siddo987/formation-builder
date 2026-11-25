@@ -1174,7 +1174,7 @@ function loadSharedProjectFromUrl(){
       syncBlobsToIdb();
       // Drop ?share= (und ?t=) aus der sichtbaren URL — die Bindung liegt jetzt in
       // state.sharedId / state.shareEditToken (localStorage) und braucht die Query nicht mehr.
-      history.replaceState(null, '', location.pathname);
+      history.replaceState(history.state, '', location.pathname); // keeps the entry's project (js/state.js markTabProject)
       startSharePolling();          // first poll bootstraps shareBaseCommit from the graph head
       if(typeof initHistory === 'function') initHistory();
       askWhoHasTabProject();        // the reused local copy may already be open in another tab
