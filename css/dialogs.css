@@ -388,25 +388,6 @@ button.video-chip:hover{border-color:var(--line-strong);}
 .history-change::before{content:"•";position:absolute;left:0;color:var(--ink-3);}
 .history-change--added::before{content:"+";color:var(--pair);font-weight:600;}
 .history-change--removed::before{content:"−";color:var(--danger);font-weight:600;}
-.history-branch-note{border:1px solid var(--accent);background:var(--accent-wash);border-radius:var(--radius);padding:8px 10px;font-size:12px;}
-.branch-list{display:flex;flex-direction:column;gap:4px;}
-.branch-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--radius);}
-.branch-row-info{min-width:0;font-size:12px;}
-.branch-row-info b{font-weight:600;}
-.merge-conflicts{display:flex;flex-direction:column;gap:10px;max-height:52vh;overflow-y:auto;}
-.merge-conflict{border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;}
-.merge-conflict-label{font-size:12px;font-weight:600;margin-bottom:6px;}
-.merge-conflict-choices{display:flex;gap:6px;flex-wrap:wrap;}
-.merge-choice{flex:1;min-width:8rem;text-align:left;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:6px 8px;font-size:12px;}
-.merge-choice:hover{border-color:var(--line-strong);}
-.merge-choice small{display:block;font-size:10px;font-weight:600;color:var(--ink-3);}
-.merge-choice--picked{border-color:var(--accent);background:var(--accent-wash);}
-/* Positionen beider Seiten als kleine Bühne (#2210): strittige Tänzer groß, gestrichelt zum Ring = andere Seite */
-.merge-sketch{display:block;width:100%;max-width:240px;max-height:240px;margin-top:4px;border-radius:3px;background:var(--floor);box-shadow:0 0 0 1px var(--stage-edge);}
-.merge-sketch-axis{stroke:var(--grid-zero);stroke-width:.04;}
-.merge-sketch-move{stroke-width:.08;stroke-dasharray:.25 .2;}
-.merge-sketch-other{fill:none;stroke-width:.1;opacity:.7;}
-.merge-sketch-hit{stroke:var(--panel);stroke-width:.1;}
 
 @media (max-width:640px){
   .history-split{flex-direction:column;}

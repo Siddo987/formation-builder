@@ -33,16 +33,17 @@ CREATE TABLE IF NOT EXISTS shares (
 ALTER TABLE shares ADD COLUMN IF NOT EXISTS updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP;
 ALTER TABLE shares ADD COLUMN IF NOT EXISTS version VARCHAR(40) NOT NULL DEFAULT '';
 
--- Version history / branching for share links (see js/history.js + api/share/commit.php|merge.php).
--- Each edit that reaches the server is a commit; concurrent editors who no longer sit on the
--- mainline tip get their own branch_id; a merge commit has two parents (comma-separated). The
--- `shares` row keeps head_commit = the mainline tip, and its payload_json/version mirror that
--- commit's payload (so get.php and read-only opens stay a single fast lookup).
+-- Version history for share links (see js/share.js + api/share/commit.php). Each edit that reaches
+-- the server is a commit on top of the head; an edit made on an older state is rebased onto the
+-- head by the client first (#2260). branch_id and two-parent merge commits are left over from the
+-- branch era and no longer written. The `shares` row keeps head_commit = the tip, and its
+-- payload_json/version mirror that commit's payload (so get.php and read-only opens stay a single
+-- fast lookup).
 ALTER TABLE shares ADD COLUMN IF NOT EXISTS head_commit VARCHAR(32) NULL;
 
 -- Nur-Ansehen-Links: create.php vergibt pro Link ein edit_token und gibt es nur dem Ersteller
 -- zurück. Der Bearbeiten-Link trägt ?t=<edit_token>, der Ansehen-Link nicht. update.php /
--- commit.php / merge.php weisen einen Schreibversuch ohne passendes Token mit 403 ab. Alt-Links
+-- commit.php weisen einen Schreibversuch ohne passendes Token mit 403 ab. Alt-Links
 -- (edit_token IS NULL) bleiben wie bisher frei bearbeitbar, damit bereits verschickte Links weiter
 -- funktionieren.
 ALTER TABLE shares ADD COLUMN IF NOT EXISTS edit_token VARCHAR(64) NULL;

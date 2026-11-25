@@ -48,8 +48,6 @@
     if(!videosBackdrop.hidden) closeVideos();
     var hb = document.getElementById('historyBackdrop');
     if(hb && !hb.hidden && typeof closeHistoryPanel === 'function') closeHistoryPanel();
-    var mb = document.getElementById('mergeBackdrop');
-    if(mb && !mb.hidden && typeof closeMergeModal === 'function'){ pendingMerge = null; closeMergeModal(); }
   });
 
   // Rückgängig / Wiederholen (js/history.js) — not while typing in a field.

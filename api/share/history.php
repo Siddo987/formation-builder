@@ -1,14 +1,14 @@
 <?php
 /**
- * GET /api/share/history.php?id=<id> — the commit graph for a share link. Powers the Verlauf
- * panel and the sync poll (js/share.js / js/history.js).
+ * GET /api/share/history.php?id=<id> — the commit graph for a share link. Powers the sync poll
+ * and the rebase of a stale edit (js/share.js).
  *
  * Response:
  *   {
- *     head_commit: "<mainline tip>",
- *     commits:  [ {commit_id, parent_ids, branch_id, author, note, created_at}, ... ]  // no payload
- *     branches: [ {branch_id, tip, author, created_at}, ... ]   // open (un-merged) branch tips
+ *     head_commit: "<tip>",
+ *     commits:  [ {commit_id, parent_ids, author, note, created_at}, ... ]  // no payload
  *   }
+ * Side branches left over from before #2260 are still in `commits`, nothing points at them.
  * A share created before the commit graph existed gets its root commit synthesized on first hit.
  */
 
@@ -36,7 +36,6 @@ $slim = array_map(function ($c) {
     return [
         'commit_id'  => (string) $c['commit_id'],
         'parent_ids' => (string) $c['parent_ids'],
-        'branch_id'  => (string) $c['branch_id'],
         'author'     => (string) $c['author'],
         'note'       => (string) $c['note'],
         'created_at' => (string) $c['created_at'],
@@ -46,6 +45,5 @@ $slim = array_map(function ($c) {
 json_response([
     'head_commit' => $head,
     'commits'     => $slim,
-    'branches'    => commits_branch_tips($commits, $head),
     'access'      => share_access_info($share, $access), // rights change while a tab is open (#2104)
 ]);

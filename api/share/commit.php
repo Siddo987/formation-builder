@@ -4,22 +4,23 @@
  * (js/history.js / js/share.js). Replaces the old blind overwrite of update.php:
  *
  *   - client sends `base_commit` = the commit it last synced to.
- *   - base_commit == current mainline head  -> fast-forward: append commit, advance head,
- *     mirror payload onto the `shares` row (+ handle logo/song like update.php). {is_branch:false}
- *   - otherwise                             -> the client has diverged: append the commit on a
- *     NEW branch_id (or continue its existing branch), head untouched. {is_branch:true}
+ *   - base_commit == current head -> fast-forward: append commit, advance head, mirror payload onto
+ *     the `shares` row (+ handle logo/song like update.php).
+ *   - otherwise                   -> nothing is stored; 409 {diverged:true, head_commit}. The client
+ *     rebases its edit onto that head (js/share.js rebaseOntoHead) and commits again. Such commits
+ *     used to land on a side branch that someone then had to merge by hand (#2260).
  *
  * multipart/form-data body:
  *   id            : share id (required)
- *   base_commit   : last synced commit id (required; empty or unknown -> 409, never a blind fast-forward)
+ *   base_commit   : last synced commit id (required; empty or unknown -> 409 without `diverged`,
+ *                   never a blind fast-forward)
  *   payload       : JSON project state (same shape create.php/update.php accept)
  *   author        : nickname for the history entry (optional)
  *   note          : short summary of the change (optional)
- *   logo_present, song_present, logo, song : as update.php — only honoured on a fast-forward
+ *   logo_present, song_present, logo, song : as update.php
  *   logo_upload_id, song_upload_id, logo_filename, song_filename
  *                 : the alternative to logo/song for media too big for one request — see
- *                   media_chunk.php and _media.php's share_resolve_incoming(). Also only honoured
- *                   on a fast-forward.
+ *                   media_chunk.php and _media.php's share_resolve_incoming().
  */
 
 require_once __DIR__ . '/../lib/db.php';
@@ -61,7 +62,6 @@ $note   = trim((string) ($_POST['note'] ?? ''));
 $payloadJson = json_encode($payload, JSON_UNESCAPED_UNICODE);
 
 $head = commits_ensure_root($share);
-$headBranch = commit_branch($id, $head);
 
 $base = (string) ($_POST['base_commit'] ?? '');
 if ($base === '' || !commit_fetch($id, $base)) {
@@ -72,53 +72,50 @@ if ($base === '' || !commit_fetch($id, $base)) {
     json_error('Stand noch nicht mit dem Server abgeglichen – bitte die Seite neu laden', 409);
 }
 
-$isFastForward = ($base === $head);
+// Someone else committed since this client's base: store nothing, the client rebases and comes back.
+$diverged = function () use ($id, $logoUploadId, $songUploadId) {
+    share_discard_incoming_upload($logoUploadId);
+    share_discard_incoming_upload($songUploadId);
+    $st = db()->prepare('SELECT head_commit FROM shares WHERE id = :id');
+    $st->execute([':id' => $id]);
+    json_response(['error' => 'Inzwischen wurde anderswo gespeichert', 'diverged' => true, 'head_commit' => (string) $st->fetchColumn()], 409);
+};
+if ($base !== $head) $diverged();
 
-$baseRow = commit_fetch($id, $base);
-share_assert_payload_rights($access, $baseRow ? json_decode((string) $baseRow['payload_json'], true) : null, $payload);
-if ($isFastForward) {
-    share_assert_media_rights($access, $share, ($_POST['logo_present'] ?? '0') === '1', ($_POST['song_present'] ?? '0') === '1',
-        $logoFile || $logoUploadId, $songFile || $songUploadId);
+$headRow = commit_fetch($id, $head);
+share_assert_payload_rights($access, $headRow ? json_decode((string) $headRow['payload_json'], true) : null, $payload);
+share_assert_media_rights($access, $share, ($_POST['logo_present'] ?? '0') === '1', ($_POST['song_present'] ?? '0') === '1',
+    $logoFile || $logoUploadId, $songFile || $songUploadId);
+
+$newCommit = commit_insert($id, $head, $author, $note, $payloadJson);
+
+// Mirror onto the shares row + carry logo/song forward (same present/file semantics as update.php).
+[$logoPath, $songPath, $touchLogo, $touchSong] = share_apply_media(
+    $id, $share['logo_path'], $share['song_path'],
+    ($_POST['logo_present'] ?? '0') === '1', ($_POST['song_present'] ?? '0') === '1',
+    $logoFile, $songFile, $logoUploadId, $songUploadId,
+    (string) ($_POST['logo_filename'] ?? ''), (string) ($_POST['song_filename'] ?? '')
+);
+$version = random_id(16);
+$sets = ['project_name = :pn', 'payload_json = :pj', 'updated_at = :ua', 'version = :v', 'head_commit = :hc'];
+$params = [
+    ':id'  => $id,
+    ':old' => $head,
+    ':pn'  => substr((string) ($payload['projectName'] ?? ''), 0, 120),
+    ':pj'  => $payloadJson,
+    ':ua'  => gmdate('Y-m-d H:i:s'),
+    ':v'   => $version,
+    ':hc'  => $newCommit,
+];
+if ($touchLogo) { $sets[] = 'logo_path = :lp'; $params[':lp'] = $logoPath; }
+if ($touchSong) { $sets[] = 'song_path = :sp'; $params[':sp'] = $songPath; }
+// Only while the head is still the one we built on: two commits racing from the same base would
+// otherwise both "fast-forward", and the first would silently drop out of the history.
+$upd = db()->prepare('UPDATE shares SET ' . implode(', ', $sets) . ' WHERE id = :id AND head_commit = :old');
+$upd->execute($params);
+if ($upd->rowCount() === 0) {
+    db()->prepare('DELETE FROM share_commits WHERE commit_id = :c AND share_id = :s')->execute([':c' => $newCommit, ':s' => $id]);
+    $diverged();
 }
 
-if ($isFastForward) {
-    $branchId = $headBranch;
-} else {
-    $baseBranch = commit_branch($id, $base);
-    // Continuing an already-diverged branch keeps its id; diverging from the mainline starts a new one.
-    $branchId = ($baseBranch !== '' && $baseBranch !== $headBranch) ? $baseBranch : branch_new_id();
-}
-
-$newCommit = commit_insert($id, $base, $branchId, $author, $note, $payloadJson);
-
-if ($isFastForward) {
-    // Mirror onto the shares row + carry logo/song forward (same present/file semantics as update.php).
-    [$logoPath, $songPath, $touchLogo, $touchSong] = share_apply_media(
-        $id, $share['logo_path'], $share['song_path'],
-        ($_POST['logo_present'] ?? '0') === '1', ($_POST['song_present'] ?? '0') === '1',
-        $logoFile, $songFile, $logoUploadId, $songUploadId,
-        (string) ($_POST['logo_filename'] ?? ''), (string) ($_POST['song_filename'] ?? '')
-    );
-    $version = random_id(16);
-    $sets = ['project_name = :pn', 'payload_json = :pj', 'updated_at = :ua', 'version = :v', 'head_commit = :hc'];
-    $params = [
-        ':id' => $id,
-        ':pn' => substr((string) ($payload['projectName'] ?? ''), 0, 120),
-        ':pj' => $payloadJson,
-        ':ua' => gmdate('Y-m-d H:i:s'),
-        ':v'  => $version,
-        ':hc' => $newCommit,
-    ];
-    if ($touchLogo) { $sets[] = 'logo_path = :lp'; $params[':lp'] = $logoPath; }
-    if ($touchSong) { $sets[] = 'song_path = :sp'; $params[':sp'] = $songPath; }
-    db()->prepare('UPDATE shares SET ' . implode(', ', $sets) . ' WHERE id = :id')->execute($params);
-
-    json_response(['commit_id' => $newCommit, 'branch_id' => $branchId, 'is_branch' => false, 'head_commit' => $newCommit, 'rev' => $version]);
-}
-
-// Diverged: media is only honoured on a fast-forward (see header comment) — a chunked upload that
-// rode along anyway has no home to go to, so discard it now instead of waiting on the 24h GC.
-share_discard_incoming_upload($logoUploadId);
-share_discard_incoming_upload($songUploadId);
-
-json_response(['commit_id' => $newCommit, 'branch_id' => $branchId, 'is_branch' => true, 'head_commit' => $head]);
+json_response(['commit_id' => $newCommit, 'head_commit' => $newCommit, 'rev' => $version]);

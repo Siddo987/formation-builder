@@ -74,7 +74,7 @@ $id = random_id();
 $now = gmdate('Y-m-d H:i:s');
 $version = random_id(16);
 // Wer den Link erstellt, bekommt dieses Token einmalig zurück (der Client hängt es an den
-// Bearbeiten-Link als ?t=…). Ohne passendes Token weisen update.php/commit.php/merge.php jeden
+// Bearbeiten-Link als ?t=…). Ohne passendes Token weisen update.php/commit.php jeden
 // Schreibversuch ab -> ein Link ohne ?t= ist reiner Nur-Ansehen-Link.
 $editToken = random_id(32);
 $stmt = db()->prepare('INSERT INTO shares (id, created_at, updated_at, version, project_name, payload_json, logo_path, song_path, edit_token) VALUES (:id, :created_at, :updated_at, :version, :project_name, :payload_json, :logo_path, :song_path, :edit_token)');

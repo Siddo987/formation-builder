@@ -32,12 +32,6 @@ var shareMainLinkHeading = document.getElementById('shareMainLinkHeading');
 var shareLegacyNote = document.getElementById('shareLegacyNote');
 var readonlyBanner = document.getElementById('readonlyBanner');
 var historyBackdrop = document.getElementById('historyBackdrop');
-var mergeBackdrop = document.getElementById('mergeBackdrop');
-var mergeCloseBtn = document.getElementById('mergeCloseBtn');
-var mergeCancelBtn = document.getElementById('mergeCancelBtn');
-var mergeConfirmBtn = document.getElementById('mergeConfirmBtn');
-var mergeIntroEl = document.getElementById('mergeIntro');
-var mergeConflictListEl = document.getElementById('mergeConflictList');
 
 // The share endpoints sit behind a proxy that caps the whole request body near 1 MB. The project
 // JSON is always tiny, but a real song file (several MB, sometimes tens of MB) blows past that — a
@@ -494,10 +488,11 @@ accountDeleteBtn.addEventListener('click', function(){
 });
 
 /* ---------- syncing a bound share as a commit graph -------------------------------------------
-   Every edit that reaches the server is a commit (api/share/commit.php). While this client sits on
-   the mainline tip its commits fast-forward it; once it has diverged (someone else committed
-   first) its commits land on its own branch_id and the Verlauf panel offers "zusammenführen"
-   (3-way merge, js/history.js, then api/share/merge.php). See also the plan / [[share-link-1mb-upload-cap]].
+   Every edit that reaches the server is a commit (api/share/commit.php) on top of the head. If
+   someone else committed first, the server stores nothing and answers 409 {diverged}; this tab then
+   rebases its edit onto the new head (rebaseOntoHead: 3-way merge, the local edit wins conflicts)
+   and commits again. There are no branches any more (#2260) — they piled up unnoticed when a
+   second device of the same person committed on an old state. See also [[share-link-1mb-upload-cap]].
    ------------------------------------------------------------------------------------------- */
 
 var PUSH_DEBOUNCE_MS = 700;
@@ -511,9 +506,7 @@ var suppressSharePush = false;    // set while applying an incoming state, so it
 
 // Where this client sits in the commit graph.
 var shareBaseCommit = null;   // the commit our current state descends from (last push or pull)
-var shareBranchId = null;     // null on the mainline, else our own branch id
-var shareHeadCommit = null;   // last-seen mainline tip
-var shareGraph = null;        // last history.php result {head_commit, commits:[], branches:[]}
+var shareHeadCommit = null;   // last-seen head
 var shareNeedsInitialPull = false; // a returning tab (localStorage binding, no ?share=, no sync record) may hold a
                                    // stale project — its first poll pulls the current head instead
                                    // of adopting whatever it had as "current". Stays set until that
@@ -521,13 +514,14 @@ var shareNeedsInitialPull = false; // a returning tab (localStorage binding, no 
 var pushWaitingForBase = false;    // an edit before the first poll knows the graph: committing it
                                    // without a base fast-forwarded a stale copy over the head.
 
-// Per share in localStorage: the commit this browser's copy descends from, its branch, and whether
-// it holds edits not committed yet. A reload carries on from there (loadSharedProjectFromUrl)
-// instead of pulling the head over unsaved work — which lost a day of edits while history.php failed.
+// Per share in localStorage: the commit this browser's copy descends from and whether it holds
+// edits not committed yet. A reload carries on from there (loadSharedProjectFromUrl) instead of
+// pulling the head over unsaved work — which lost a day of edits while history.php failed.
+// A record from before #2260 may still name a `branch`: its edits never reached the head.
 var SHARE_SYNC_KEY = 'aufstellung-share-sync:';
 function rememberShareSync(){
   if(!state.sharedId) return;
-  try{ localStorage.setItem(SHARE_SYNC_KEY + state.sharedId, JSON.stringify({base: shareBaseCommit, branch: shareBranchId, dirty: haveLocalPendingEdits()})); }catch(e){}
+  try{ localStorage.setItem(SHARE_SYNC_KEY + state.sharedId, JSON.stringify({base: shareBaseCommit, dirty: haveLocalPendingEdits()})); }catch(e){}
 }
 function readShareSync(id){
   try{ var s = JSON.parse(localStorage.getItem(SHARE_SYNC_KEY + id)); if(s && typeof s.base === 'string' && s.base) return s; }catch(e){}
@@ -620,8 +614,9 @@ function detachShare(){
   state.shareEditToken = null;
   state.shareReadOnly = false;
   shareAccess = null;
-  shareBaseCommit = null; shareBranchId = null; shareHeadCommit = null; shareGraph = null;
+  shareBaseCommit = null; shareHeadCommit = null;
   shareNeedsInitialPull = false; pushWaitingForBase = false;
+  rebasePending = false; clearTimeout(rebaseTimer); rebaseTimer = null;
   clearPushFailure();
   stopSharePolling();
   applyShareReadonlyUi();
@@ -632,6 +627,7 @@ function pushSharedUpdateNow(){
   pushDebounceTimer = null;
   if(!state.sharedId || state.shareReadOnly){ clearPushFailure(); return; }   // Nur-Ansehen-Link: nichts hochladen
   if(!shareBaseCommit){ pushWaitingForBase = true; return; }                  // first poll sends it (or drops it, see pollSharedUpdate)
+  if(rebasePending) return;                                                    // rebaseOntoHead commits the current state when it lands
   if(pushInFlight){ pushQueuedAgain = true; return; }
   pushInFlight = true;
   clearTimeout(pushRetryTimer); pushRetryTimer = null;
@@ -658,19 +654,19 @@ function pushSharedUpdateNow(){
     .then(function(res){ return res.json().catch(function(){ return null; }).then(function(data){ return {ok:res.ok, status:res.status, data:data}; }); })
     .then(function(r){
       if(r.ok && r.data && r.data.commit_id){
-        shareBaseCommit = r.data.commit_id;
+        shareBaseCommit = shareHeadCommit = r.data.commit_id;
+        if(r.data.rev) lastKnownRev = r.data.rev;
         lastPushedLogoRef = state.logo;
         lastPushedSongRef = state.song;
-        if(r.data.is_branch){
-          shareBranchId = r.data.branch_id || shareBranchId || 'ast';
-          shareHeadCommit = r.data.head_commit || shareHeadCommit;
-        }else{
-          shareBranchId = null;
-          shareHeadCommit = r.data.head_commit || r.data.commit_id;
-          if(r.data.rev) lastKnownRev = r.data.rev;
-        }
+        rebaseRuns = 0;
         clearPushFailure();
-        refreshShareBranchUI();
+      }else if(r.status === 409 && r.data && r.data.diverged){
+        // Someone else committed first: nothing was stored. Rebase onto their head, then commit again.
+        shareHeadCommit = r.data.head_commit || shareHeadCommit;
+        rebasePending = true;
+        clearTimeout(pushRetryTimer); pushRetryTimer = null;
+        clearTimeout(rebaseTimer);
+        rebaseTimer = setTimeout(rebaseOntoHead, REBASE_DELAYS_MS[Math.min(rebaseRuns, REBASE_DELAYS_MS.length - 1)]);
       }else if(r.status === 404){
         detachShare();
       }else{
@@ -685,21 +681,46 @@ function pushSharedUpdateNow(){
     });
 }
 
-// Force the pending debounced commit out now and resolve once it (and any queued follow-up) has
-// settled — used before a merge so "ours" is a real committed tip.
-function flushPendingCommit(){
-  return new Promise(function(resolve){
-    if(!state.sharedId){ resolve(); return; }
-    if(pushRetryTimer && !pushInFlight){ clearTimeout(pushRetryTimer); pushRetryTimer = null; pushSharedUpdateNow(); } // one try now, not a loop
-    if(!pushInFlight && !pushDebounceTimer && !pushQueuedAgain){ resolve(); return; }
-    clearTimeout(pushDebounceTimer); pushDebounceTimer = null;
-    var tries = 0;
-    (function wait(){
-      if(!pushInFlight && !pushDebounceTimer && !pushQueuedAgain){ resolve(); return; }
-      if(!pushInFlight && (pushDebounceTimer || pushQueuedAgain)) pushSharedUpdateNow();
-      if(++tries > 60){ resolve(); return; } // ~9s safety net
-      setTimeout(wait, 150);
-    })();
+/* ---------- rebase: an edit made on an older state goes on top of the new head (#2260) ----------
+   3-way merge (js/history.js mergeStates) of base = the commit this tab last synced to, theirs = the
+   head, ours = the live state. Where both changed the same thing, ours wins — it is the latest edit;
+   what it overwrote stays in the head's commit. Applied like a pull (same Bild, no reload while
+   playing, typing or dragging), then committed as a fast-forward. If the head moved again meanwhile
+   the commit comes back diverged and this runs again, each time a little later. */
+var rebasePending = false;  // the server turned a commit down as diverged; until this lands nothing else is pushed
+var rebaseTimer = null;
+var rebaseRuns = 0;         // rebases since the last commit that landed
+var REBASE_DELAYS_MS = [0, 1000, 3000, 8000, 20000];
+
+function rebaseOntoHead(){
+  rebaseTimer = null;
+  if(!rebasePending) return;
+  if(!state.sharedId || state.shareReadOnly){ rebasePending = false; return; }
+  if(pushInFlight || applyBlockedByUi()){ rebaseTimer = setTimeout(rebaseOntoHead, 1000); return; }
+  var id = state.sharedId;
+  rebaseRuns++;
+  fetch('api/share/history.php?' + shareQuery(id)).then(pullJson).then(function(graph){
+    var head = graph.head_commit;
+    // A sync record from before #2260 may sit on a side branch: merge from where it forked off.
+    var base = findLCA(graph.commits || [], shareBaseCommit, head) || shareBaseCommit;
+    return Promise.all([fetchCommitPayload(base), fetchCommitPayload(head)]).then(function(p){
+      if(state.sharedId !== id || !rebasePending) return;
+      if(applyBlockedByUi()){ rebaseTimer = setTimeout(rebaseOntoHead, 1000); return; } // became busy while fetching
+      var merged = rebuildState(mergeStates(p[0], serializableState(state), p[1]).merged);
+      // shortcut: logo/song stay as this tab has them (the server keeps the head's unless this tab
+      // changed them), a remote media change shows here on the next pull — fetch p[1]'s if that bites.
+      suppressSharePush = true;
+      applyState(merged, {keepBinding: true, keepBlobs: true, keepView: true});
+      suppressSharePush = false;
+      shareBaseCommit = shareHeadCommit = head;
+      rebasePending = false;
+      pushSharedUpdateNow();
+    });
+  }).catch(function(err){
+    console.error('Rebase fehlgeschlagen', err);
+    if(state.sharedId !== id) return;
+    rebasePending = false;
+    notePushFailure({status: 0}); // its retry commits on the old base again, comes back diverged and rebases
   });
 }
 
@@ -725,7 +746,7 @@ function stopSharePolling(){
    Every editing tab posts a heartbeat (api/share/presence.php) naming the Bild it has open. Per Bild,
    of the tabs with input in the last 2 min, the one that has had it open longest holds it; everyone
    else sees it read-only with the holder's name. Global data (Tänzer, Musik, Marker, Reihenfolge …)
-   stays free and merges by itself (the auto-merge in pollSharedUpdate). */
+   stays free and merges by itself (rebaseOntoHead). */
 
 var PRESENCE_MS = 2500;
 var PRESENCE_IDLE_MS = 120000;
@@ -873,18 +894,23 @@ function updateBildLocks(force){
 // An error body must never be applied as the project — the next edit would commit it over the head.
 function pullJson(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
 
-function haveLocalPendingEdits(){ return pushInFlight || !!pushDebounceTimer || pushQueuedAgain || pushUnsaved || pushWaitingForBase; }
+function haveLocalPendingEdits(){ return pushInFlight || !!pushDebounceTimer || pushQueuedAgain || pushUnsaved || pushWaitingForBase || rebasePending; }
 
-// The graph is fetched every tick so the Verlauf panel stays current; this only gates *swapping
-// state under the user* (a fast-forward pull) — never the fetch itself.
-function pollApplyBlocked(){
-  if(haveLocalPendingEdits() || playing) return true; // swapping state reloads the song mid-playback (#2038)
+// Swapping state under the user (a pull or a rebase) waits while they are in the middle of
+// something: playing (it reloads the song, #2038), dragging, typing, or in a dialog.
+var pointerHeld = false;
+document.addEventListener('pointerdown', function(){ pointerHeld = true; }, true);
+['pointerup', 'pointercancel'].forEach(function(t){ document.addEventListener(t, function(){ pointerHeld = false; }, true); });
+function applyBlockedByUi(){
+  if(playing || pointerHeld) return true;
   var ae = document.activeElement;
   if(ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return true;
-  var m = [shareBackdrop, markerBackdrop, exportBackdrop, videoBackdrop, addBildBackdrop, mergeBackdrop, historyBackdrop, document.getElementById('resetBackdrop')];
+  var m = [shareBackdrop, markerBackdrop, exportBackdrop, videoBackdrop, addBildBackdrop, historyBackdrop, document.getElementById('resetBackdrop')];
   for(var i=0;i<m.length;i++){ if(m[i] && !m[i].hidden) return true; }
   return false;
 }
+// The graph is fetched every tick; this only gates the fast-forward pull — never the fetch itself.
+function pollApplyBlocked(){ return haveLocalPendingEdits() || applyBlockedByUi(); }
 
 function pollSharedUpdate(){
   if(!state.sharedId || document.visibilityState !== 'visible') return;
@@ -897,7 +923,6 @@ function pollSharedUpdate(){
     })
     .then(function(graph){
       if(state.sharedId !== id) return;
-      shareGraph = graph;
       applyShareAccess(graph.access);
       var newHead = graph.head_commit;
 
@@ -919,28 +944,25 @@ function pollSharedUpdate(){
                 shareNeedsInitialPull = false;
                 pushWaitingForBase = false; // made on the stale copy — it stays in this device's Verlauf
                 rememberShareSync();
-                refreshShareBranchUI();
               });
             });
         }
         shareBaseCommit = newHead; // freshly created/loaded — local state already equals head
         rememberShareSync();
-        refreshShareBranchUI();
         if(pushWaitingForBase){ pushWaitingForBase = false; pushSharedUpdateNow(); }
         return;
       }
 
+      var moved = newHead && newHead !== shareHeadCommit;
       shareHeadCommit = newHead || shareHeadCommit;
 
-      // Our own branch is safe to fast-forward past once its tip is an ancestor of the new head —
-      // that means someone merged it into the mainline, our work is already in there.
-      var branchMerged = shareBranchId && isAncestorCommit(graph.commits || [], shareBaseCommit, newHead);
+      // The head moved on while an edit here waits for a retry (offline, server error): send it
+      // now — it comes back diverged and gets rebased onto the new head.
+      if(moved && pushUnsaved && newHead !== shareBaseCommit) retryPushNow();
+
       // Behind the head with nothing of our own pending — also on a later tick, when the head moved
       // while applying was blocked (typing, a dialog open …).
-      var canFastForward = newHead && shareBaseCommit !== newHead && !pollApplyBlocked()
-        && (!shareBranchId || branchMerged);
-
-      if(canFastForward){
+      if(newHead && shareBaseCommit !== newHead && !pollApplyBlocked()){
         return fetch('api/share/get.php?' + shareQuery(id))
           .then(pullJson)
           .then(function(payload){
@@ -953,27 +975,18 @@ function pollSharedUpdate(){
               lastPushedSongRef = newState.song;
               lastKnownRev = payload.rev || lastKnownRev;
               shareBaseCommit = newHead;
-              shareBranchId = null;
               suppressSharePush = false;
               rememberShareSync();
-              refreshShareBranchUI();
             });
           });
       }
-      // Our edits landed on a branch because someone else committed first: merge it back by itself
-      // (#2076). Only a real conflict asks — once per head, so cancelling doesn't nag on every tick.
-      if(shareBranchId && !branchMerged && newHead && !pendingMerge && autoMergeTried !== newHead && !pollApplyBlocked()){
-        autoMergeTried = newHead;
-        startMerge(newHead, true);
-      }
-      refreshShareBranchUI();
     })
     .catch(function(err){
       if(err && err.notFound) detachShare();
     });
 }
 
-/* ---------- branch view + 3-way merge (Verlauf panel) ---------- */
+/* ---------- commit graph helpers ---------- */
 
 function relTimeStr(iso){
   var t = Date.parse(iso);
@@ -984,77 +997,10 @@ function relTimeStr(iso){
   if(s < 86400) return 'vor ' + Math.round(s / 3600) + ' h';
   return 'vor ' + Math.round(s / 86400) + ' Tagen';
 }
-function escapeHtml(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-
-function refreshShareBranchUI(){ if(typeof updateHistoryUI === 'function') updateHistoryUI(); }
-
-// Called by js/history.js while rendering the Verlauf panel (only when state.sharedId is set).
-function renderShareBranchArea(container){
-  if(!shareGraph) return;
-  var foreign = (shareGraph.branches || []).filter(function(b){ return b.branch_id !== shareBranchId; });
-  var onBranch = !!shareBranchId;
-  if(!onBranch && !foreign.length) return;
-
-  if(onBranch){
-    var note = document.createElement('div');
-    note.className = 'history-branch-note';
-    note.textContent = 'Du arbeitest auf einem eigenen Ast — deine Änderungen sind noch nicht im gemeinsamen Hauptast.';
-    container.appendChild(note);
-  }
-
-  var list = document.createElement('div');
-  list.className = 'branch-list';
-  function row(label, sub, onMerge){
-    var r = document.createElement('div');
-    r.className = 'branch-row';
-    var info = document.createElement('div');
-    info.className = 'branch-row-info';
-    info.innerHTML = '<b>' + escapeHtml(label) + '</b>' + (sub ? '<br>' + escapeHtml(sub) : '');
-    var btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'btn-ghost';
-    btn.textContent = 'Zusammenführen';
-    btn.addEventListener('click', function(){ onMerge(); });
-    r.appendChild(info); r.appendChild(btn);
-    list.appendChild(r);
-  }
-
-  if(onBranch){
-    row('Hauptast', '', function(){ startMerge(shareGraph.head_commit); });
-  }
-  foreign.forEach(function(b){
-    row('Ast von ' + (b.author || 'jemandem'), relTimeStr(b.created_at), function(){ startMerge(b.tip); });
-  });
-  container.appendChild(list);
-
-  if(foreign.length + (onBranch ? 1 : 0) > 1){
-    var all = document.createElement('button');
-    all.type = 'button'; all.className = 'btn-ghost';
-    all.style.marginTop = '.5rem';
-    all.textContent = 'Alle zusammenführen';
-    all.addEventListener('click', function(){ mergeAll(); });
-    container.appendChild(all);
-  }
-}
 
 function commitParents(byId, id){ var c = byId[id]; return c ? String(c.parent_ids || '').split(',').filter(Boolean) : []; }
 
-// Is `anc` reachable by walking parents from `desc`? (i.e. did our branch tip get merged into head)
-function isAncestorCommit(commits, anc, desc){
-  if(!anc || !desc) return false;
-  if(anc === desc) return true;
-  var byId = {};
-  commits.forEach(function(c){ byId[c.commit_id] = c; });
-  var stack = [desc], seen = {};
-  while(stack.length){
-    var id = stack.pop();
-    if(!id || seen[id]) continue;
-    seen[id] = true;
-    if(id === anc) return true;
-    commitParents(byId, id).forEach(function(p){ stack.push(p); });
-  }
-  return false;
-}
-
+// Nearest common ancestor of commits a and b (the merge base), or null.
 function findLCA(commits, a, b){
   var byId = {};
   commits.forEach(function(c){ byId[c.commit_id] = c; });
@@ -1081,210 +1027,6 @@ function fetchCommitPayload(commitId){
   return fetch('api/share/get.php?' + shareQuery(state.sharedId) + '&commit=' + encodeURIComponent(commitId))
     .then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
 }
-
-var pendingMerge = null; // {ourTip, theirTip, merged, conflicts, auto}
-var autoMergeTried = null; // head the poll last auto-merged against
-
-function startMerge(theirTip, auto){
-  if(!state.sharedId || !shareGraph) return;
-  refreshShareBranchUI();
-  flushPendingCommit().then(function(){
-    if(pushUnsaved){ alert('Zusammenführen geht gerade nicht: deine letzten Änderungen sind noch nicht gespeichert (siehe Hinweis oben).'); return; }
-    var ourTip = shareBaseCommit;
-    if(!ourTip || !theirTip || ourTip === theirTip) return;
-    var lca = findLCA(shareGraph.commits || [], ourTip, theirTip) || ourTip;
-    return Promise.all([fetchCommitPayload(lca), fetchCommitPayload(ourTip), fetchCommitPayload(theirTip)])
-      .then(function(p){
-        var res = mergeStates(p[0], p[1], p[2]);
-        pendingMerge = {ourTip: ourTip, theirTip: theirTip, merged: res.merged, conflicts: res.conflicts, auto: !!auto && !res.conflicts.length, mine: p[1], theirs: p[2]};
-        if(!res.conflicts.length){ finishMerge(); }
-        else openMergeModal();
-      });
-  }).catch(function(err){
-    console.error('Merge fehlgeschlagen', err);
-    if(auto) autoMergeTried = null; else alert('Zusammenführen fehlgeschlagen.');
-  });
-}
-
-function finishMerge(){
-  if(!pendingMerge || pendingMerge.conflicts.some(function(c){ return !c.choice; })) return;
-  var auto = pendingMerge.auto;
-  // Silent merge, but the user edited meanwhile: applying it would drop that edit — retry next tick.
-  if(auto && haveLocalPendingEdits()){ pendingMerge = null; autoMergeTried = null; return; }
-  var mergedState = applyConflictChoices(pendingMerge.merged, pendingMerge.conflicts); // canonical shape
-  var fd = new FormData();
-  fd.append('id', state.sharedId);
-  fd.append('edit_token', state.shareEditToken || '');
-  fd.append('commit_a', pendingMerge.ourTip);
-  fd.append('commit_b', pendingMerge.theirTip);
-  fd.append('expected_head', (shareGraph && shareGraph.head_commit) || '');
-  fd.append('payload', JSON.stringify(mergedState));
-  fd.append('author', shareAuthor());
-  var theirTip = pendingMerge.theirTip;
-  return fetch('api/share/merge.php', {method:'POST', body: fd})
-    .then(function(res){ return res.json().catch(function(){ return null; }).then(function(d){ return {ok:res.ok, status:res.status, data:d}; }); })
-    .then(function(r){
-      if(r.ok && r.data && r.data.commit_id){
-        if(auto && haveLocalPendingEdits()){
-          // Edited while the merge was on its way: those edits go onto our branch, the next tick merges again.
-          pendingMerge = null; autoMergeTried = null; pollSharedUpdate();
-          return theirTip;
-        }
-        suppressSharePush = true;
-        applyState(mergedState, {keepBinding: true, keepBlobs: true, keepView: true});
-        suppressSharePush = false;
-        shareBaseCommit = r.data.commit_id;
-        shareHeadCommit = r.data.head_commit || r.data.commit_id;
-        shareBranchId = null;
-        if(r.data.rev) lastKnownRev = r.data.rev;
-        rememberShareSync();
-        pendingMerge = null;
-        closeMergeModal();
-        pollSharedUpdate(); // refresh the graph
-        return theirTip;
-      }
-      if(r.status === 409){
-        if(auto) autoMergeTried = null;
-        else alert('Der Hauptast hat sich gerade geändert. Ich hole den neuen Stand — bitte erneut zusammenführen.');
-        pendingMerge = null; closeMergeModal(); pollSharedUpdate();
-        return null;
-      }
-      if(auto){ pendingMerge = null; console.warn('Automatisches Zusammenführen fehlgeschlagen', r.status); return null; }
-      alert((r.data && r.data.error) || 'Zusammenführen fehlgeschlagen.');
-      return null;
-    });
-}
-
-function mergeAll(){
-  if(!shareGraph) return;
-  var onBranch = !!shareBranchId;
-  var targets = (shareGraph.branches || []).filter(function(b){ return b.branch_id !== shareBranchId; }).map(function(b){ return b.tip; });
-  if(onBranch) targets.unshift(shareGraph.head_commit);
-  (function next(){
-    if(!targets.length) return;
-    var tip = targets.shift();
-    var before = pendingMerge;
-    startMerge(tip);
-    // startMerge is async; chain the rest only once this one clears without an open conflict modal
-    var guard = 0;
-    (function wait(){
-      if(pendingMerge && mergeBackdrop && !mergeBackdrop.hidden) return; // stop — user must resolve
-      if(!pendingMerge){ if(++guard > 40){ return; } setTimeout(next, 400); return; }
-      if(++guard > 40) return;
-      setTimeout(wait, 200);
-    })();
-  })();
-}
-
-/* ---------- conflict resolution modal ---------- */
-
-function openMergeModal(){
-  if(!mergeBackdrop || !pendingMerge) return;
-  mergeIntroEl.textContent = pendingMerge.conflicts.length === 1
-    ? 'Eine Stelle wurde auf beiden Seiten unterschiedlich geändert. Wähle, was gelten soll:'
-    : pendingMerge.conflicts.length + ' Stellen wurden auf beiden Seiten unterschiedlich geändert. Wähle jeweils, was gelten soll:';
-  // No default side (#2076): every conflict needs its own decision before "Übernehmen".
-  var open = pendingMerge.conflicts.filter(function(c){ return !c.choice; }).length;
-  if(open) mergeIntroEl.textContent += ' (noch ' + open + ' offen)';
-  if(mergeConfirmBtn) mergeConfirmBtn.disabled = open > 0;
-  mergeConflictListEl.innerHTML = '';
-  // Positions that differ (#2210) come per Bild or Zwischenposition as two little stages to pick
-  // from; everything else as text, one choice each.
-  var groups = [], byPlace = {};
-  pendingMerge.conflicts.forEach(function(c){
-    var m = /^bild\/([^/]+)\/(?:pos\/(.+)|between\/([^:]+)::(.+))$/.exec(c.path);
-    if(!m){ groups.push({list: [c]}); return; }
-    var key = m[1] + '|' + (m[3] || '');
-    if(!byPlace[key]) groups.push(byPlace[key] = {fid: m[1], bid: m[3] || null, ids: [], list: []});
-    byPlace[key].ids.push(m[2] || m[4]);
-    byPlace[key].list.push(c);
-  });
-  groups.forEach(function(g){
-    var wrap = document.createElement('div');
-    wrap.className = 'merge-conflict';
-    var lab = document.createElement('div');
-    lab.className = 'merge-conflict-label';
-    lab.textContent = g.fid ? mergePlaceLabel(g) : g.list[0].label;
-    var choices = document.createElement('div');
-    choices.className = 'merge-conflict-choices';
-    function choiceBtn(which, title){
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'merge-choice' + (g.list.every(function(c){ return c.choice === which; }) ? ' merge-choice--picked' : '');
-      b.innerHTML = '<small>' + title + '</small>';
-      if(g.fid) b.appendChild(mergeSketch(pendingMerge[which], pendingMerge[which === 'mine' ? 'theirs' : 'mine'], g));
-      else b.appendChild(document.createTextNode(describeConflictValue(g.list[0].path, g.list[0][which])));
-      b.addEventListener('click', function(){
-        g.list.forEach(function(c){ c.choice = which; });
-        openMergeModal();
-      });
-      return b;
-    }
-    choices.appendChild(choiceBtn('mine', 'Meine'));
-    choices.appendChild(choiceBtn('theirs', 'Andere'));
-    wrap.appendChild(lab); wrap.appendChild(choices);
-    mergeConflictListEl.appendChild(wrap);
-  });
-  mergeBackdrop.hidden = false;
-}
-function closeMergeModal(){ if(mergeBackdrop) mergeBackdrop.hidden = true; }
-
-function mergePlacePos(snap, g){
-  var f = (snap.formations || []).find(function(x){ return x.id === g.fid; });
-  var b = f && g.bid ? (f.betweens || []).find(function(x){ return x.id === g.bid; }) : null;
-  return (g.bid ? b && b.pos : f && f.pos) || {};
-}
-function mergePlaceLabel(g){
-  var snap = pendingMerge.mine, f = (snap.formations || []).find(function(x){ return x.id === g.fid; });
-  var bIdx = f && g.bid ? (f.betweens || []).findIndex(function(x){ return x.id === g.bid; }) : -1;
-  var names = g.ids.map(function(id){ return dancerLabel(snap, baseDancerId(id)) + (isFollowKey(id) ? ' (Follow)' : ''); }); // js/history.js, js/state.js
-  return bildLabel(snap, g.fid) + (bIdx >= 0 ? ' › ' + (f.betweens[bIdx].name || 'Zwischenposition ' + (bIdx + 1)) : '')
-    + ': ' + names.join(', ') + (names.length === 1 ? ' steht' : ' stehen') + ' unterschiedlich';
-}
-// One side of a disputed Bild as a little stage: everyone where this side has them, the disputed
-// dancers big, with a dashed line to a ring where the other side has them.
-function mergeSketch(snap, other, g){
-  var NS = 'http://www.w3.org/2000/svg', st = sanitizeStage(snap.stage), w = st.w, d = st.d;
-  var pos = mergePlacePos(snap, g), otherPos = mergePlacePos(other, g);
-  var svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('class', 'merge-sketch');
-  svg.setAttribute('viewBox', (-w / 2) + ' ' + (-d / 2) + ' ' + w + ' ' + d);
-  svg.setAttribute('aria-hidden', 'true');
-  function el(tag, attrs){
-    var e = svg.appendChild(document.createElementNS(NS, tag));
-    Object.keys(attrs).forEach(function(k){ e.setAttribute(k, attrs[k]); });
-    return e;
-  }
-  el('line', {x1: 0, y1: -d / 2, x2: 0, y2: d / 2, class: 'merge-sketch-axis'});
-  el('line', {x1: -w / 2, y1: 0, x2: w / 2, y2: 0, class: 'merge-sketch-axis'});
-  function colorOf(id){ var dn = (snap.dancers || []).find(function(x){ return x.id === baseDancerId(id); }); return dn ? dn.color : '#888'; }
-  Object.keys(pos).forEach(function(id){
-    if(g.ids.indexOf(id) === -1) el('circle', {cx: pos[id].x, cy: pos[id].y, r: 0.3, fill: colorOf(id), opacity: 0.35});
-  });
-  g.ids.forEach(function(id){
-    var p = pos[id], o = otherPos[id];
-    if(p && o) el('line', {x1: o.x, y1: o.y, x2: p.x, y2: p.y, stroke: colorOf(id), class: 'merge-sketch-move'});
-    if(o) el('circle', {cx: o.x, cy: o.y, r: 0.38, stroke: colorOf(id), class: 'merge-sketch-other'});
-    if(p) el('circle', {cx: p.x, cy: p.y, r: 0.45, fill: colorOf(id), class: 'merge-sketch-hit'});
-  });
-  return svg;
-}
-
-function describeConflictValue(path, val){
-  if(val === undefined) return '(entfernt)';
-  if(path.indexOf('/pos/') !== -1) return '(' + val.x + ', ' + val.y + ')' + (val.rot ? ' · ' + val.rot + '°' : '');
-  if(path === 'meta/tempo') return 'Tempo ' + val;
-  if(path === 'meta/beats') return val ? val.length + ' Schläge' : 'keine Schläge';
-  if(path === 'meta/music') return val ? val.sections.length + (val.sections.length === 1 ? ' Abschnitt' : ' Abschnitte') + ' · ' + val.ones.length + '× die 1 · ' + Object.keys(val.phrases).length + ' Phrasierungen' + (val.figures ? ' · ' + Object.keys(val.figures).length + ' Figuren' : '') : 'keine Takte';
-  if(typeof val === 'object' && val.name !== undefined) return '„' + val.name + '“';
-  if(typeof val === 'object') return JSON.stringify(val);
-  return String(val);
-}
-
-if(mergeCloseBtn) mergeCloseBtn.addEventListener('click', function(){ pendingMerge = null; closeMergeModal(); });
-if(mergeCancelBtn) mergeCancelBtn.addEventListener('click', function(){ pendingMerge = null; closeMergeModal(); });
-if(mergeConfirmBtn) mergeConfirmBtn.addEventListener('click', function(){ finishMerge(); });
-if(mergeBackdrop) mergeBackdrop.addEventListener('click', function(e){ if(e.target === mergeBackdrop){ pendingMerge = null; closeMergeModal(); } });
 
 /* ---------- loading a shared project (?share=<id> on page load, or a returning bound tab) ---------- */
 
@@ -1379,12 +1121,12 @@ function loadSharedProjectFromUrl(){
       lastKnownRev = null;
       var sync = readShareSync(state.sharedId);
       if(sync){
-        // The poll fast-forwards a clean copy; unsaved edits go out on their base (a branch that
-        // merges itself if the head moved on). Pending until then, so no poll pulls over them, and
-        // only once logo/song are back from IndexedDB — the commit would drop them otherwise.
+        // The poll fast-forwards a clean copy; unsaved edits go out on their base (and are rebased
+        // if the head moved on). Pending until then, so no poll pulls over them, and only once
+        // logo/song are back from IndexedDB — the commit would drop them otherwise. Edits left on a
+        // side branch from before #2260 never reached the head: they count as unsaved too.
         shareBaseCommit = sync.base;
-        shareBranchId = sync.branch || null;
-        if(sync.dirty){ pushUnsaved = true; blobsHydrated.then(retryPushNow, retryPushNow); }
+        if(sync.dirty || sync.branch){ pushUnsaved = true; blobsHydrated.then(retryPushNow, retryPushNow); }
       }else shareNeedsInitialPull = true;
       applyShareReadonlyUi(); startSharePolling(); if(typeof initHistory === 'function') initHistory();
     }

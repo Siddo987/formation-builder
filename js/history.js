@@ -1,6 +1,6 @@
 "use strict";
 
-/* ---------- Verlauf / Rückgängig / Ast-Merge --------------------------------------------------
+/* ---------- Verlauf / Rückgängig / 3-way merge ------------------------------------------------
    Everything here works on the *canonical* project shape — the plain-JSON object
    serializableState() / buildProjectHeader(state, null, null) produces (js/export.js): no
    logo/song bytes, no sharedId/localId, just the content.
@@ -422,29 +422,13 @@
       if(mSame){ if(ht) merged.set(k, vt); return; }    // only theirs changed
       if(tSame){ if(hm) merged.set(k, vm); return; }    // only mine changed
 
-      // both diverged from base and from each other -> conflict (default keep mine)
+      // both diverged from base and from each other -> conflict, mine wins: the rebase (js/share.js)
+      // passes the local edit as mine, and that is the latest one (#2260)
       if(hm) merged.set(k, vm);
-      conflicts.push({
-        path: k,
-        label: changeLabel(k, hm ? (hb ? 'changed' : 'added') : 'removed', vb, hm ? vm : vt, mine),
-        base: hb ? vb : undefined,
-        mine: hm ? vm : undefined,
-        theirs: ht ? vt : undefined,
-        choice: null // the merge modal makes the user pick each one (#2076)
-      });
+      conflicts.push({path: k, label: changeLabel(k, hm ? (hb ? 'changed' : 'added') : 'removed', vb, hm ? vm : vt, mine)});
     });
 
     return {merged: merged, conflicts: conflicts};
-  }
-
-  // Apply the user's per-conflict choices onto a merge result, then rebuild.
-  function applyConflictChoices(merged, conflicts){
-    var out = new Map(merged);
-    conflicts.forEach(function(c){
-      var pick = c.choice === 'theirs' ? c.theirs : c.mine;
-      if(pick === undefined) out.delete(c.path); else out.set(c.path, pick);
-    });
-    return rebuildState(out);
   }
 
   /* ============================================================================================
@@ -678,7 +662,6 @@
   var histDiffEl = document.getElementById('historyDiff');
   var histRevertBtn = document.getElementById('historyRevertBtn');
   var histAuthorInput = document.getElementById('historyAuthorInput');
-  var histBranchArea = document.getElementById('historyBranchArea');
 
   var histSelected = -1; // which entry the diff view is showing (-1 = none)
 
@@ -710,11 +693,6 @@
   function renderHistoryPanel(){
     renderHistoryList();
     renderHistoryDiff();
-    if(histBranchArea){
-      histBranchArea.innerHTML = '';
-      if(state.sharedId && typeof renderShareBranchArea === 'function') renderShareBranchArea(histBranchArea);
-      histBranchArea.hidden = !histBranchArea.innerHTML;
-    }
     if(histRevertBtn) histRevertBtn.hidden = !(histSelected >= 0 && histSelected !== histPointer);
   }
 

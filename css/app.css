@@ -1073,7 +1073,7 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
 .exporting .stage,.exporting .roster,.exporting .dock,.exporting .filmstrip-area{opacity:.5;pointer-events:none;}
 
 /* Scrollleisten */
-.roster-list,.film-track,.modal-body,.marker-list,.history-list,.history-diff,.merge-conflicts,.inspector,.dv-list,.ws-musik,.ws-teilen,.ws-einstellungen{
+.roster-list,.film-track,.modal-body,.marker-list,.history-list,.history-diff,.inspector,.dv-list,.ws-musik,.ws-teilen,.ws-einstellungen{
   scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent;
 }
 

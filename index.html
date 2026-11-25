@@ -987,30 +987,12 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
         <label for="historyAuthorInput">Deine Änderungen heißen</label>
         <input type="text" id="historyAuthorInput" class="filename-input" maxlength="40" autocomplete="off" spellcheck="false">
       </div>
-      <div id="historyBranchArea" hidden></div>
       <div class="history-split">
         <div class="history-list" id="historyList"></div>
         <div class="history-diff" id="historyDiff"></div>
       </div>
       <div class="filename-actions">
         <button class="btn-ghost" id="historyRevertBtn" type="button" hidden>Auf diesen Stand zurück</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<div class="modal-backdrop" id="mergeBackdrop" hidden>
-  <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="mergeTitle">
-    <div class="modal-header">
-      <h2 id="mergeTitle">Äste zusammenführen</h2>
-      <button class="modal-close" id="mergeCloseBtn" type="button" aria-label="Schließen"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-    </div>
-    <div class="modal-body">
-      <p class="settings-hint" id="mergeIntro"></p>
-      <div class="merge-conflicts" id="mergeConflictList"></div>
-      <div class="filename-actions">
-        <button class="btn-ghost" id="mergeCancelBtn" type="button">Abbrechen</button>
-        <button class="btn-ghost" id="mergeConfirmBtn" type="button">Zusammenführen</button>
       </div>
     </div>
   </div>
