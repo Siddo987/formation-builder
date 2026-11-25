@@ -97,6 +97,10 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
       </div>
       <section class="filmstrip-area" id="sideBilder" role="tabpanel" aria-labelledby="sideBilderTab">
         <div class="film-track" id="filmTrack"></div>
+        <div class="film-pick" id="filmPick" hidden>
+          <span>Stelle für das neue Bild wählen</span>
+          <button class="btn-ghost" id="filmPickCancelBtn" type="button">Abbrechen</button>
+        </div>
         <div class="ablauf-now" aria-hidden="true"></div>
       </section>
       <section class="roster" id="rosterDrawer" role="tabpanel" aria-labelledby="sideTaenzerTab">
@@ -233,6 +237,7 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
           <button class="btn-ghost" id="dockZoomOutBtn" type="button" title="Zeitleiste verkleinern (auch Mausrad über der Zeitleiste)" aria-label="Zeitleiste verkleinern" hidden>−</button>
           <button class="btn-ghost" id="dockZoomInBtn" type="button" title="Zeitleiste vergrößern (auch Mausrad über der Zeitleiste)" aria-label="Zeitleiste vergrößern" hidden>+</button>
         </div>
+        <button class="btn-icon phone-only dock-add" id="dockAddBildBtn" type="button" aria-haspopup="dialog" aria-label="Neues Bild hinzufügen" title="Neues Bild hinzufügen"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>
         <button class="btn-ghost tempo-chip phone-only" id="tempoChipBtn" type="button" aria-expanded="false" aria-controls="tempoControl" aria-label="Tempo ändern">1,00×</button>
         <div class="tempo-control" id="tempoControl">
           <button class="btn-ghost tempo-step" id="tempoDownBtn" type="button" aria-label="Langsamer" title="Langsamer"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg></button>

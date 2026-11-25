@@ -64,7 +64,10 @@
 
     function lineY(){ return parseFloat(getComputedStyle(area).getPropertyValue('--now')) || 0; }
     function on(){ return phoneMq.matches && area.offsetParent !== null; }
-    function editing(){ var a = document.activeElement; return !!a && track.contains(a) && a.matches('input,textarea'); }
+    function editing(){ var a = document.activeElement; return picking() || !!a && track.contains(a) && a.matches('input,textarea'); }
+    // While a new Bild waits for its place (js/formations.js, #2259) the list holds still: it doesn't
+    // follow, scrub or settle, so the slots stay where the finger looks for them.
+    function picking(){ return !!track.querySelector('.film-slot'); }
 
     // The row that stands for song time t (sync): the bar it falls in, or its folded run; without
     // bars the selected Bild's card.
@@ -134,7 +137,7 @@
     }
     function seekFromScroll(){
       seekRaf = 0;
-      if(!on() || playing) return;
+      if(!on() || playing || picking()) return;
       var at = atLine(), row = at && at.row, y = at && at.y;
       if(!row) return;
       seeking = true;
@@ -159,7 +162,7 @@
       idleTimer = setTimeout(function(){
         if(touching || !userScroll) return;
         userScroll = false;
-        var at = !playing && on() && atLine();
+        var at = !playing && on() && !picking() && atLine();
         if(at && !at.row.classList.contains('film-card')) scrollTo(restTop(at.el, at.row), true);
       }, 180);
     }
@@ -251,5 +254,8 @@
   document.getElementById('tempoControl').addEventListener('click', function(){ setTimeout(showTempo, 0); });
   tempoIn.addEventListener('input', showTempo);
   tempoIn.addEventListener('change', showTempo);
+
+  // „Neues Bild“: the + in the dock is always in reach; the list's own + sits under the whole choreo (#2259).
+  document.getElementById('dockAddBildBtn').addEventListener('click', openAddBildModal); // js/formations.js
 
   function ablaufNow(t){ ablauf(t, false); showTempo(); }
