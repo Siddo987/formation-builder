@@ -252,7 +252,6 @@ body.share-readonly #songUploadBtn,
 body.share-readonly #songRemoveBtn,
 body.share-readonly #exportLayoutOption{display:none;}
 body.shared .settings-danger{display:none;}
-body.share-no-delete .film-remove{display:none;}
 body.share-no-media #songUploadBtn,body.share-no-media #songRemoveBtn,
 body.share-no-media #logoUploadBtn,body.share-no-media #logoRemoveBtn{pointer-events:none;opacity:.45;}
 .share-account-fields{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;}
@@ -266,7 +265,6 @@ body.bild-locked .roster-list .coord-input,
 .film-card--locked textarea,
 .film-card--locked .film-category-input,
 .film-connector--locked{pointer-events:none;}
-.film-card--locked .film-remove{display:none;}
 .film-connector--locked{opacity:.55;}
 body.playing .layout-select-wrap{opacity:.45;}
 body.playing .layout-ghost-dot{pointer-events:none;}
@@ -796,7 +794,7 @@ body.hide-facing .dancer .rot-indicator{display:none;}
 .dancer-row-follow{display:flex;flex-direction:column;gap:4px;margin-top:2px;padding-top:6px;border-top:1px dashed color-mix(in srgb,var(--split) 55%,transparent);}
 
 /* ---------------- Bilder: eine Zeile pro Bild, wie Ebenen ---------------- */
-.film-track{--pv:40px;--cp:6px;--cg:2px;flex:1;min-height:0;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;padding:0 8px 12px;}
+.film-track{--pv:40px;--cp:6px;--cg:2px;position:relative;flex:1;min-height:0;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;padding:0 8px 12px;}
 .film-card{
   flex:none;position:relative;
   display:grid;grid-template-columns:var(--pv) minmax(0,1fr);
@@ -805,9 +803,9 @@ body.hide-facing .dancer .rot-indicator{display:none;}
   padding:var(--cp);border-radius:var(--radius);border:1px solid transparent;background:transparent;
   transition:background .15s ease-out;scroll-margin:6px 0 44px; /* ins Bild gerollt: nicht unter dem „+“ am Listenende */
 }
-.film-card:hover{background:var(--panel-2);}
-.film-card.active{background:var(--accent-wash);}
-.film-card.dragging,.film-between-chip-wrap.dragging,.film-bar-between.dragging{opacity:.4;}
+.film-card:hover{background-color:var(--panel-2);}
+.film-card.active{background-color:var(--accent-wash);} /* the colour only: the desktop rail is a background image */
+.film-card.dragging,.film-bar-between.dragging{opacity:.4;}
 .film-category{grid-area:cat;align-self:end;display:flex;align-items:baseline;gap:4px;min-height:16px;min-width:0;}
 .film-index{flex:none;font-size:11px;font-weight:500;color:var(--ink-3);}
 .film-card.active .film-index{color:var(--accent-ink);font-weight:600;}
@@ -818,6 +816,7 @@ body.hide-facing .dancer .rot-indicator{display:none;}
 .film-category-input::placeholder{color:var(--ink-3);opacity:.6;}
 .film-card:not(.active):not(:hover) .film-category-input:placeholder-shown:not(:focus){opacity:0;}
 .film-mark{flex:none;margin-left:auto;font-size:11px;color:var(--ink-3);white-space:nowrap;}
+.film-mark.bar::before{content:"T. ";} /* the rail's number column leaves it out (#2272) */
 .film-card.active .film-mark{color:var(--accent-ink);}
 .film-preview{
   grid-area:prev;align-self:start;width:var(--pv);
@@ -828,16 +827,6 @@ body.hide-facing .dancer .rot-indicator{display:none;}
 .film-dot{position:absolute;width:max(3px,7%);height:max(3px,7%);border-radius:50%;transform:translate(-50%,-50%);}
 .film-dot-split{width:max(2px,4.5%);height:max(2px,4.5%);}
 .film-dot-follow{box-shadow:0 0 0 .75px var(--split);}
-.film-remove{
-  position:absolute;top:2px;right:2px;z-index:2;
-  width:18px;height:18px;padding:0;border:none;border-radius:3px;
-  display:flex;align-items:center;justify-content:center;
-  background:var(--panel);color:var(--ink-2);box-shadow:0 0 0 1px var(--line);
-  opacity:0;transition:opacity .15s ease-out,background .15s ease-out,color .15s ease-out;
-}
-.film-card:hover .film-remove{opacity:1;}
-.film-remove:hover{background:var(--danger);color:var(--panel);}
-.film-remove.armed{opacity:1;background:var(--danger);color:var(--panel);animation:armPulse 1.1s ease-in-out infinite;}
 .film-card textarea.fname{
   grid-area:name;align-self:start;
   width:calc(100% + 4px);margin-left:-4px;resize:none;overflow:hidden;
@@ -847,6 +836,44 @@ body.hide-facing .dancer .rot-indicator{display:none;}
 }
 .film-card textarea.fname:hover{border-color:var(--line-strong);background:var(--panel);}
 .film-card textarea.fname:focus{background:var(--panel);outline:2px solid var(--accent);outline-offset:-2px;border-color:transparent;}
+/* Leiste (#2272): der Punkt des Bilds nur auf der Desktop-Leiste; „…“ hält alles, was man mit dem Bild tut */
+.film-rail-dot{display:none;}
+.film-more{
+  flex:none;width:24px;height:24px;padding:0;display:flex;align-items:center;justify-content:center;
+  border:none;border-radius:4px;background:transparent;color:var(--ink-3);
+}
+.film-more:hover,.film-more[aria-expanded="true"]{background:var(--panel-3);color:var(--ink);}
+.film-menu{
+  position:fixed;z-index:60;min-width:220px;padding:4px;
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);
+  box-shadow:0 10px 30px -8px var(--shadow),0 0 0 .5px var(--shadow);
+}
+.film-menu button{
+  display:flex;align-items:center;gap:10px;width:100%;height:30px;padding:0 10px;
+  border:none;border-radius:4px;background:transparent;color:var(--ink);font:inherit;font-size:12.5px;text-align:left;
+}
+.film-menu button:hover{background:var(--panel-2);}
+.film-menu button:focus-visible{background:var(--panel-2);outline:2px solid var(--accent);outline-offset:-2px;}
+.film-menu .ico{flex:none;color:var(--ink-3);}
+.film-menu .danger,.film-menu .danger .ico{color:var(--danger);}
+.film-menu hr{border:none;border-top:1px solid var(--line);margin:4px 2px;}
+/* Ziehen auf der Leiste: die blaue Linie auf der Taktgrenze mit „nach Takt 6“, das Gezogene am Zeiger */
+.rail-drop{position:absolute;left:2px;right:8px;z-index:6;height:0;pointer-events:none;}
+.rail-drop::before{content:"";position:absolute;left:calc(var(--rail,24px) + 4px);right:0;top:-1px;border-top:2px solid var(--primary);}
+.rail-drop::after{content:"";position:absolute;left:calc(var(--rail,24px) - 6px);top:-5px;width:8px;height:8px;border:1px solid var(--panel);border-radius:1.5px;background:var(--primary);transform:rotate(45deg);}
+.rail-drop span{position:absolute;right:0;top:-9px;padding:1px 7px;border-radius:9px;background:var(--primary);color:#fff;font-size:10px;font-weight:600;line-height:15px;white-space:nowrap;}
+.rail-drop[hidden]{display:none;}
+.rail-ghost{
+  position:fixed;left:0;top:0;z-index:90;display:flex;align-items:center;gap:6px;max-width:220px;height:24px;padding:0 10px 0 6px;
+  border-radius:12px;background:var(--panel);box-shadow:0 8px 20px -6px var(--shadow),0 0 0 1px var(--line);
+  font-size:12px;font-weight:600;color:var(--ink);white-space:nowrap;pointer-events:none;
+}
+.rail-ghost span{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.rail-ghost i{flex:none;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--primary);color:#fff;font-style:normal;font-size:9.5px;font-weight:700;display:flex;align-items:center;justify-content:center;}
+.rail-ghost.between{color:var(--pair);}
+.rail-ghost.between i{min-width:0;width:9px;height:9px;padding:0;margin:0 3px;border-radius:1.5px;background:var(--pair);transform:rotate(45deg);}
+body.rail-dragging{user-select:none;-webkit-user-select:none;}
+body.rail-dragging *{cursor:grabbing !important;}
 /* „+“ bleibt am Listenende sichtbar, ohne bis ganz unten zu scrollen */
 .film-add-wrap{flex:none;height:30px;margin-top:6px;position:sticky;bottom:0;z-index:3;background:var(--panel);box-shadow:0 12px 0 var(--panel),0 -6px 0 var(--panel);}
 .film-add{
@@ -887,13 +914,12 @@ body.hide-facing .dancer .rot-indicator{display:none;}
   display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:4px;
   padding:2px 0 2px calc(var(--cp) + 1px + var(--pv) / 2 - 10px); /* für jede Bewegung gleich (#2089) */
 }
-.film-between-chips{display:contents;}
 /* Die Takte zwischen zwei Bildern mit ihren Figuren (#2183) */
 .film-bars{order:-2;flex:1 0 100%;display:flex;flex-direction:column;padding:2px 0;}
 .film-card.drop-before{box-shadow:0 -3px 0 var(--primary);}
 .film-card.drop-after{box-shadow:0 3px 0 var(--primary);}
-.film-bar.drop-before{box-shadow:inset 0 2px 0 var(--primary);}
-.film-bar.drop-after{box-shadow:inset 0 -2px 0 var(--primary);}
+:is(.film-bar-between,.film-connector).drop-before{box-shadow:inset 0 2px 0 var(--primary);}
+:is(.film-bar-between,.film-connector).drop-after{box-shadow:inset 0 -2px 0 var(--primary);}
 .film-bars-edge{flex:none;padding:2px 0 2px calc(var(--cp) + 1px + var(--pv) / 2 - 10px);}
 .film-bars-edge > summary,.film-bars-gap > summary{padding:4px 0 4px 6px;font-size:11px;color:var(--ink-3);cursor:pointer;}
 .film-bars-edge > summary:hover,.film-bars-gap > summary:hover{color:var(--ink-2);}
@@ -924,17 +950,21 @@ body.hide-facing .dancer .rot-indicator{display:none;}
 .film-between-name:hover{border-color:var(--line-strong);background:var(--panel);}
 .film-between-name:focus{background:var(--panel);outline:2px solid var(--pair);outline-offset:-2px;border-color:transparent;}
 .film-between-name::placeholder{color:var(--pair);opacity:.75;}
-.film-connector.has-bars > .film-between-chips,.film-connector.has-bars > .film-between-add{display:none;}
-/* Tempo und Drehungen je Übergang: die ab dem Bild oben am Weg, die ab einer Zwischenposition in ihrer Zeile;
-   eine Klammer über alle Takte des Wegs (#2186) */
+/* Kopf des Übergangs: „Übergang ›“ (öffnet Tempo und Drehungen, #2272), die Drehungen ab dem Bild;
+   eine Klammer über alle Takte des Wegs (#2186), grün mit eigenem Tempo oder Drehungen */
 .film-move-head{order:-3;flex:1 0 100%;display:flex;align-items:center;gap:4px;min-height:24px;}
-.film-bar-between > .film-between-speed{order:0;flex:none;}
+.film-move-open{
+  display:flex;align-items:center;gap:2px;height:22px;padding:0 4px 0 6px;border:none;border-radius:4px;
+  background:transparent;color:var(--ink-3);font:inherit;font-size:11px;font-weight:500;
+}
+.film-move-open:hover{background:var(--panel-2);color:var(--pair);}
+.film-connector.speed-set .film-move-open{color:var(--pair);}
 .film-connector.has-bars::before{
   content:"";position:absolute;top:4px;bottom:4px;left:calc(var(--cp) + var(--pv) / 2 - 18px);width:5px;
   border:2px solid var(--line-strong);border-right:0;border-radius:4px 0 0 4px;pointer-events:none;
 }
 .film-connector.has-bars.speed-set::before,.film-connector.has-bars.turn-set::before{border-color:var(--pair);}
-.film-between-add,.film-between-speed{order:-1;} /* zuerst, damit sie immer an derselben Stelle sitzen (#2141) */
+.film-between-add{order:-1;} /* zuerst, damit es immer an derselben Stelle sitzt (#2141) */
 .film-between-chip-wrap{position:relative;}
 .film-between-chip{
   width:20px;height:20px;display:flex;align-items:center;justify-content:center;
@@ -951,13 +981,12 @@ body.hide-facing .dancer .rot-indicator{display:none;}
 }
 .film-between-chip-wrap:hover .film-between-chip-remove{opacity:1;}
 .film-between-chip-remove.armed{opacity:1;background:var(--danger);animation:armPulse 1.1s ease-in-out infinite;}
-.film-between-add,.film-between-speed{
+.film-between-add{
   position:relative;width:20px;height:20px;display:flex;align-items:center;justify-content:center;
   border:1px dashed var(--line-strong);border-radius:4px;background:transparent;color:var(--ink-3);padding:0;
   transition:border-color .15s ease-out,color .15s ease-out,background .15s ease-out;
 }
-.film-between-add:hover,.film-between-speed:hover{border-color:var(--pair);color:var(--pair);}
-.film-between-speed.custom{border-style:solid;border-color:var(--pair);color:var(--pair);background:var(--pair-wash);}
+.film-between-add:hover{border-color:var(--pair);color:var(--pair);}
 .film-between-turn{
   width:20px;height:20px;flex:none;display:flex;align-items:center;justify-content:center;
   border:1px solid var(--pair);border-radius:4px;background:var(--pair-wash);color:var(--pair);padding:0;cursor:pointer;
@@ -969,18 +998,116 @@ body.hide-facing .dancer .rot-indicator{display:none;}
   font-weight:700;font-size:12px;padding:0;cursor:pointer;
 }
 
-/* ---------------- Kleine Fenster am Element (Name, Notiz, Drehungen, Tempo-Kurve) ---------------- */
+/* ---------------- Bilder als Leiste (Desktop, #2272) ----------------
+   Die Takte bilden eine senkrechte Leiste: links die Taktnummer (am Bild seine Taktgrenze „8|9“), in der
+   Mitte die Leiste mit dem Bild als nummeriertem Punkt und der Zwischenposition als grüner Raute, rechts
+   Vorschau und Name bzw. die Figur. Die Leiste ist ein Hintergrund jeder Zeile, damit sie durchläuft;
+   ein Wegstück mit eigenem Tempo färbt seine Strecke grün. Die Strecke eines Übergangs (Nummernspalte
+   und Leiste) ist ein Knopf, der Tempo und Drehungen öffnet. Das Handy behält seinen Ablauf (unten). */
+@media (min-width:900px),(min-width:600px) and (orientation:landscape){
+  .film-track{--pv:32px;--num:34px;--rail:43px;--rail-w:2px;padding:0 8px 8px 2px;}
+  .film-card,.film-bar,.film-bar-between,.film-connector:not(.has-bars),.film-bars-gap > summary,.film-bars-edge > summary{
+    background-image:var(--rail-img,linear-gradient(var(--rail-c,var(--line-strong)),var(--rail-c,var(--line-strong))));
+    background-repeat:no-repeat;background-size:var(--rail-w) 100%;background-position:calc(var(--rail) - var(--rail-w) / 2) 0;
+  }
+  /* Takte ohne Tänzer (zugeklappt, vor dem ersten und nach dem letzten Bild): gestrichelt */
+  .film-bars-gap > summary,.film-bars-edge > summary{--rail-img:repeating-linear-gradient(var(--rail-c,var(--ink-3)) 0 3px,transparent 3px 6px);}
+  .film-bars-edge > summary{--rail-w:1px;}
+  .leg-set{--rail-c:var(--pair);--rail-w:4px;}
+
+  .ablauf-sec{
+    position:sticky;top:0;z-index:4;flex:none;display:flex;align-items:center;height:30px;margin-top:6px;padding-left:10px;
+    background:var(--panel);box-shadow:0 1px 0 var(--line);font-size:12.5px;font-weight:600;color:var(--ink);
+  }
+  .ablauf-sec span{display:none;} /* die Taktzahl zeigt der Ablauf am Handy */
+
+  .film-card{
+    grid-template-columns:var(--num) 18px calc(var(--pv) + 10px) minmax(0,1fr);grid-template-rows:auto;
+    grid-template-areas:"mark rail prev name";align-items:center;gap:0;min-height:44px;padding:4px 2px 4px 0;border:none;
+  }
+  .film-category{display:contents;}
+  .film-index{display:none;}
+  .film-mark{grid-area:mark;justify-self:end;margin:0;padding-right:5px;font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink-2);}
+  .film-mark.bar::before{content:none;}
+  /* den Abschnitt zeigt die Überschrift darüber; Vorleser lesen ihn weiter am Bild */
+  .film-category-num,.film-category-input{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+  .film-card.cat-edit{grid-template-areas:"cat cat cat cat" "mark rail prev name";grid-template-rows:auto auto;}
+  .film-card.cat-edit .film-category-input{position:static;grid-area:cat;width:auto;height:24px;margin:0 0 4px 10px;padding:0 6px;overflow:visible;clip-path:none;font-size:12px;color:var(--ink);opacity:1;}
+  .film-rail-dot{
+    grid-area:rail;justify-self:center;position:relative;z-index:1;display:flex;align-items:center;justify-content:center;
+    min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--ink-2);box-shadow:0 0 0 2px var(--panel);
+    color:var(--panel);font-size:9.5px;font-weight:700;font-variant-numeric:tabular-nums;cursor:grab;touch-action:none;
+  }
+  .film-card:hover .film-rail-dot{box-shadow:0 0 0 2px var(--panel-2);}
+  .film-card.active .film-rail-dot{background:var(--primary);color:#fff;box-shadow:0 0 0 2px var(--accent-wash);}
+  .film-card .film-preview{grid-area:prev;align-self:center;justify-self:end;width:var(--pv);}
+  .film-card textarea.fname{grid-area:name;align-self:center;width:calc(100% - 6px);margin-left:6px;font-size:12.5px;font-weight:600;}
+  /* über dem Ende des Namens statt in einer eigenen Spalte: der Name behält die ganze Breite */
+  .film-more{position:absolute;right:4px;top:50%;margin-top:-12px;background-color:inherit;opacity:0;}
+  .film-card:hover .film-more,.film-more:focus-visible,.film-more[aria-expanded="true"]{opacity:1;}
+  .film-card:has(textarea.fname:focus) .film-more:not([aria-expanded="true"]){opacity:0;} /* nicht über dem Namen, der getippt wird */
+  body.share-readonly .film-more{display:none;}
+
+  /* Übergang: die Strecke links (Nummer und Leiste) öffnet ihn; seine Drehungen und Warnungen rechts oben */
+  .film-connector{display:block;position:relative;min-height:0;padding:0;border-radius:var(--radius);transition:background-color .15s ease-out;}
+  .film-connector:not(.has-bars){min-height:18px;}
+  .film-connector.has-bars::before{display:none;}
+  .film-move-head{display:flex;justify-content:flex-end;gap:4px;height:0;min-height:0;}
+  .film-move-head > :not(.film-move-open){position:relative;z-index:3;margin-top:2px;}
+  .film-move-open{position:absolute;left:0;top:0;bottom:0;z-index:1;width:calc(var(--num) + 18px);height:auto;padding:0;border-radius:var(--radius) 0 0 var(--radius);cursor:pointer;}
+  .film-move-open > span{display:none;}
+  .film-move-open > .ico{position:absolute;left:3px;top:50%;margin-top:-6px;color:var(--ink-3);visibility:hidden;} /* „›“ beim Zeigen: hier geht's zum Übergang */
+  .film-move-open:is(:hover,:focus-visible) > .ico{visibility:visible;}
+  .film-move-open:hover{background:transparent;}
+  .film-move-open:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+  .film-connector:has(> .film-move-head > .film-move-open:hover){background-color:var(--panel-2);--rail-c:var(--ink-3);}
+  .film-connector.sel{background-color:var(--accent-wash);--rail-c:var(--primary);}
+  .film-connector > .film-between-add{display:none;} /* „Zwischenposition einfügen“ steht im Menü des Bilds */
+  .film-bars{padding:0;}
+
+  .film-bar{gap:0;min-height:22px;}
+  .film-bar-n{width:var(--num);padding-right:5px;font-size:10.5px;}
+  .film-bar-fig{height:22px;margin-left:21px;}
+  .film-bar-add{left:calc(var(--rail) - 7px);z-index:3;}
+  .film-bar > .film-slot::before{left:calc(var(--rail) + 4px);}
+
+  .film-bar-between{position:relative;gap:4px;min-height:24px;padding:0 2px 0 0;font-size:12px;}
+  .film-bar-between .film-between-chip-wrap{display:contents;}
+  .film-bar-between .film-between-chip{
+    position:absolute;left:calc(var(--rail) - 6px);top:50%;z-index:2;width:12px;height:12px;margin-top:-6px;padding:0;
+    border:2px solid var(--pair);border-radius:2px;background:var(--panel);color:transparent;font-size:0;
+    transform:rotate(45deg);cursor:grab;touch-action:none;
+  }
+  .film-bar-between .film-between-chip::after{content:"";position:absolute;inset:-6px;}
+  .film-bar-between .film-between-chip:hover{background:var(--pair-wash);}
+  .film-bar-between .film-between-chip.active{background:var(--pair);box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--pair);}
+  .film-bar-between .film-between-name{margin-left:calc(var(--num) + 21px);font-weight:500;}
+  .film-bar-between .film-between-chip-remove{position:static;order:3;flex:none;width:18px;height:18px;background:var(--panel-3);color:var(--ink-2);}
+  .film-bar-between:hover .film-between-chip-remove,.film-bar-between:focus-within .film-between-chip-remove{opacity:1;}
+  .film-bar-between.dragging .film-between-chip{border-style:dashed;}
+
+  .film-bars-gap > summary,.film-bars-edge > summary{display:flex;align-items:center;min-height:22px;padding:0;list-style:none;}
+  .film-bars-gap > summary::-webkit-details-marker,.film-bars-edge > summary::-webkit-details-marker{display:none;}
+  .film-bars-gap > summary::before{content:attr(data-range);flex:none;width:var(--num);padding-right:5px;margin-right:28px;text-align:right;font-size:10.5px;font-variant-numeric:tabular-nums;}
+  .film-bars-edge{padding:0;}
+  .film-bars-edge > summary{min-height:28px;padding-left:calc(var(--rail) + 20px);}
+  .film-bars-edge > summary::before{content:"";flex:none;width:6px;height:6px;margin-right:9px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .15s ease-out;}
+  .film-bars-edge[open] > summary::before{transform:rotate(45deg);}
+
+  .film-add-wrap{height:32px;}
+  .film-add{gap:6px;border-style:solid;border-color:var(--line);background:var(--panel);color:var(--ink-2);font:inherit;font-size:12px;font-weight:500;}
+  .film-add .ico{color:var(--ink-3);}
+}
+@media (min-width:900px) and (hover:none),(min-width:600px) and (orientation:landscape) and (hover:none){
+  .film-card.active .film-more{opacity:1;} /* ohne Maus kein Hover, das den Knopf zeigt: am aktuellen Bild immer da */
+}
+
+/* ---------------- Kleine Fenster am Element (Name, Notiz) ---------------- */
 .between-rename-popover{
   position:fixed;transform:translateX(-50%);z-index:50;
   background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);padding:6px;
   box-shadow:0 10px 30px -8px var(--shadow),0 0 0 .5px var(--shadow);
 }
-.between-rename-popover.turn-overview{max-width:min(340px,calc(100vw - 16px));max-height:60vh;overflow-y:auto;padding:10px 12px;font-size:12px;}
-.turn-overview h4{margin:0 0 4px;font-size:13px;font-weight:600;}
-.turn-overview h5{margin:8px 0 2px;font-size:11px;font-weight:600;color:var(--pair);}
-.turn-overview p{margin:2px 0;}
-.turn-overview .turn-overview-warn{color:var(--danger);}
-.turn-overview .turn-overview-legend{margin-top:8px;color:var(--ink-3);font-size:11px;}
 .between-rename-input{
   width:150px;height:var(--ctl-h);border:1px solid transparent;border-radius:var(--radius);background:var(--panel-2);
   padding:0 8px;font-size:12px;text-align:center;
@@ -988,34 +1115,6 @@ body.hide-facing .dancer .rot-indicator{display:none;}
 .between-rename-input:focus{outline:2px solid var(--accent);outline-offset:-2px;}
 .note-input{display:block;width:min(320px,calc(100vw - 2.5rem));border:1px solid transparent;border-radius:var(--radius);background:var(--panel-2);padding:6px 8px;font:inherit;font-size:12px;resize:vertical;}
 .note-input:focus{outline:2px solid var(--accent);outline-offset:-2px;}
-.speed-curve-popover{
-  position:fixed;z-index:50;width:290px;max-width:calc(100vw - 16px);
-  display:flex;flex-direction:column;gap:6px;
-  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);padding:8px 10px 10px;
-  box-shadow:0 10px 30px -8px var(--shadow),0 0 0 .5px var(--shadow);
-}
-.speed-curve-head{display:flex;align-items:center;gap:6px;}
-.speed-curve-title{flex:1;min-width:0;font-size:12px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.speed-curve-close{width:22px;height:22px;padding:0;border:none;border-radius:4px;background:transparent;color:var(--ink-3);display:flex;align-items:center;justify-content:center;}
-.speed-curve-close:hover{background:var(--panel-2);color:var(--ink);}
-.speed-curve-plot{display:flex;gap:6px;align-items:stretch;}
-.speed-curve-ylab{flex:none;width:2.7rem;padding:2px 0;display:flex;flex-direction:column;justify-content:space-between;font-size:10px;color:var(--ink-3);text-align:right;}
-.speed-curve-xlab{display:flex;justify-content:space-between;margin:-4px 0 0 calc(2.7rem + 6px);font-size:10px;color:var(--ink-3);}
-.speed-curve-graph{flex:1;min-width:0;aspect-ratio:2/1;display:block;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel-2);touch-action:none;cursor:crosshair;}
-.speed-curve-graph:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
-.speed-curve-grid{stroke:var(--line);stroke-width:1;stroke-dasharray:2 3;}
-.speed-curve-area{fill:var(--pair-wash);}
-.speed-curve-line{fill:none;stroke:var(--pair);stroke-width:2;stroke-linejoin:round;}
-.speed-curve-dot{fill:var(--panel);stroke:var(--pair);stroke-width:2;}
-.speed-curve-dot.focus{fill:var(--pair);}
-.speed-curve-popover:not(.custom) .speed-curve-area{fill:var(--panel-3);}
-.speed-curve-popover:not(.custom) .speed-curve-line{stroke:var(--ink-3);stroke-dasharray:4 3;}
-.speed-curve-popover:not(.custom) .speed-curve-dot{stroke:var(--ink-3);}
-.speed-curve-presets{display:flex;flex-wrap:wrap;gap:4px;}
-.speed-curve-preset{height:24px;padding:0 8px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink-2);font-size:11px;}
-.speed-curve-preset:hover{border-color:var(--pair);color:var(--pair);}
-.speed-curve-preset.active{border-color:var(--pair);background:var(--pair-wash);color:var(--pair);font-weight:600;}
-.speed-curve-hint{margin:0;font-size:10px;line-height:1.35;color:var(--ink-3);}
 
 /* ---------------- Tänzer-Ansicht (js/dancerview.js) ---------------- */
 body.dancer-view .ws-choreo{grid-template-columns:var(--side-w) minmax(0,1fr);grid-template-areas:"side center" "dock dock";}
@@ -1106,11 +1205,10 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
 
 /* Unsichtbar größere Klickflächen für Tänzer und die kleinen Knöpfe */
 .dancer::after{content:"";position:absolute;inset:-7px;border-radius:50%;}
-.remove-btn::after,.split-btn::after,.film-remove::after,.film-between-add::after,.film-between-speed::after{content:"";position:absolute;}
+.remove-btn::after,.split-btn::after,.film-between-add::after{content:"";position:absolute;}
 .remove-btn::after{inset:-5px -3px;}
 .split-btn::after{inset:-6px -3px;}
-.film-remove::after{inset:-5px;}
-.film-between-add::after,.film-between-speed::after{inset:-3px;}
+.film-between-add::after{inset:-3px;}
 
 /* =====================================================================
    Breiten und Höhen
@@ -1341,10 +1439,15 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
   }
   .ablauf-sec span{font-weight:400;color:var(--ink-3);font-variant-numeric:tabular-nums;}
   /* Ruhige Liste: Bearbeiten-Knöpfe nur am gewählten Bild und seinem Weg */
-  .film-connector .film-between-speed,.film-connector .film-between-chip-remove{visibility:hidden;}
-  .film-card.active + .film-connector .film-between-speed,.film-card.active + .film-connector .film-between-chip-remove{visibility:visible;}
-  .film-connector:not(.film-card.active + *) .film-move-head:has(> .film-between-speed:only-child){display:none;}
-  body.share-readonly :is(.film-add-wrap,.dock-add,.film-bar-add,.film-move-head,.film-between-speed,.film-between-chip-remove,.film-remove){display:none !important;}
+  .film-connector .film-move-open,.film-connector .film-between-chip-remove{visibility:hidden;}
+  .film-card.active + .film-connector .film-move-open,.film-card.active + .film-connector .film-between-chip-remove{visibility:visible;}
+  .film-connector:not(.film-card.active + *) .film-move-head:has(> .film-move-open:only-child){display:none;}
+  .film-move-open{height:32px;padding:0 8px 0 10px;font-size:13px;}
+  .film-more{display:none;position:absolute;right:2px;bottom:2px;width:40px;height:40px;}
+  .film-card.active .film-more{display:flex;} /* statt des × auf dem Vorschaubild: alles zum Bild im Menü (#2272) */
+  .film-menu{min-width:15rem;}
+  .film-menu button{height:44px;font-size:15px;font-weight:500;color:var(--ink-2);}
+  body.share-readonly :is(.film-add-wrap,.dock-add,.film-bar-add,.film-move-head,.film-between-chip-remove,.film-more){display:none !important;}
   body.share-readonly :is(.film-bar-fig,.film-between-name){pointer-events:none;}
   /* „Zwischenposition hier“ nur an der Jetzt-Linie, nicht als Spalte grüner Knöpfe */
   .film-bar-add{opacity:0 !important;pointer-events:none;}
@@ -1442,13 +1545,10 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
 @media (hover:none),(pointer:coarse){
   .remove-btn,.film-between-chip-remove{opacity:1;}
   .film-bar-add{opacity:.6;}
-  .film-remove{opacity:0;pointer-events:none;}
-  .film-card.active .film-remove{opacity:.85;pointer-events:auto;}
   .split-btn{opacity:1;}
   .dancer::after{inset:-9px;}
   .remove-btn::after{inset:-9px -4px;}
   .split-btn::after{inset:-10px -3px;}
-  .film-remove::after{inset:-8px;}
   .btn-icon{width:40px;height:40px;}
   .btn-play{width:44px;height:44px;}
   .context-idle .hint-mouse,.settings-hint .hint-mouse{display:none;}

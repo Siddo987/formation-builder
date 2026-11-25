@@ -333,24 +333,10 @@
       settleSoon();
     }, {passive: true});
 
-    // A header per Abschnitt (a Bild with an Abschnitt name starts one): its number and name and how
-    // many bars it has; sticky, so it names the dance while its bars pass under the line.
+    // A header per Abschnitt (renderSectionHeads, js/formations.js — the desktop list has them too since
+    // #2272), sticky, so it names the dance while its bars pass under the line.
     function sections(){
-      Array.prototype.forEach.call(track.querySelectorAll('.ablauf-sec'), function(h){ h.remove(); });
-      if(!phoneMq.matches) return;
-      var heads = [];
-      Array.prototype.forEach.call(track.children, function(el){
-        if(el.classList.contains('film-card') && el.querySelector('.film-category.has-category')) heads.push({card: el, bars: 0});
-        else if(heads.length && el.classList.contains('film-connector')) heads[heads.length - 1].bars += el.querySelectorAll('.film-bar').length; // not the bars after the last Bild
-      });
-      heads.forEach(function(x){
-        var h = document.createElement('div'), num = x.card.querySelector('.film-category-num'), name = x.card.querySelector('.film-category-input');
-        h.className = 'ablauf-sec';
-        h.setAttribute('aria-hidden', 'true'); // the card itself carries the Abschnitt for screen readers
-        h.textContent = ((num ? num.textContent.trim() + ' ' : '') + name.value.trim()).trim();
-        if(x.bars) h.appendChild(document.createElement('span')).textContent = x.bars + (x.bars === 1 ? ' Takt' : ' Takte');
-        track.insertBefore(h, x.card);
-      });
+      renderSectionHeads();
       phoneScrub.build(); // the Abschnitte of the dock's strip too
     }
     var secTimer = 0;

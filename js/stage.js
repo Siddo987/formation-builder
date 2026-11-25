@@ -522,7 +522,7 @@
         badge.className = 'film-between-clash';
         badge.textContent = '!';
         badge.addEventListener('click', function(){ selectFormation(+wrap.dataset.f); });
-        wrap.appendChild(badge);
+        (wrap.querySelector('.film-move-head') || wrap).appendChild(badge); // beside the move's Drehungen (#2272)
       }
       badge.title = 'Zu eng auf dem Weg zu „' + next.name + '“: ' + list.map(function(c){ return markerDisplayName(c.a) + ' · ' + markerDisplayName(c.b); }).join(', ') + ' (klicken zeigt die Stelle)';
       badge.setAttribute('aria-label', badge.title);
@@ -1708,7 +1708,6 @@
     if(isShareReadOnly()) return false; // js/share.js — nothing to select or move on a view-only link
     if(document.querySelector('.modal-backdrop:not([hidden])')) return false;
     if(document.body.dataset.ws && document.body.dataset.ws !== 'choreo') return false; // Musik, Teilen & Export (js/main.js)
-    if(document.querySelector('.speed-curve-popover')) return false;
     var ae = document.activeElement;
     return !(ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable));
   }

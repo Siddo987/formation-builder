@@ -2,8 +2,11 @@
 
 /* ---------- formations / filmstrip ---------- */
 
-  var dragSourceId = null;
-  var betweenDragEl = null; // the chip wrap being dragged to reorder Zwischenpositionen (#2062, #2070)
+  // The Bilder list's own icons for its „…“ menu (#2272), in the shared set of js/state.js.
+  ICON_PATHS.more = '<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>';
+  ICON_PATHS.trash = '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>';
+  ICON_PATHS.copy = '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>';
+  ICON_PATHS.flag = '<path d="M4 22V4"/><path d="M4 4h13l-2 4 2 4H4"/>';
 
   // A new Bild created from an existing one (addFormation, applyFigure) inherits its per-Bild-only
   // axes as a starting point, same as it inherits positions/showAxes — copied per-object so editing
@@ -360,8 +363,9 @@
      stage/roster editing code a real Bild uses, via currentFormation()'s editingBetween override
      (state.js) — see interpolateThroughBetweens() there for how they play back. */
 
-  // Zwischenposition bIdx after Bild idx as a chip (edit; right-click renames) with its × (removes).
-  function buildBetweenChip(f, idx, bIdx, hint){
+  // Zwischenposition bIdx after Bild idx as a chip (pose it; right-click renames) with its × (removes).
+  // On the desktop rail the chip is the green diamond, also what is dragged (railPress).
+  function buildBetweenChip(f, idx, bIdx){
     var between = f.betweens[bIdx], next = state.formations[idx + 1];
     var chipWrap = document.createElement('div');
     chipWrap.className = 'film-between-chip-wrap';
@@ -371,7 +375,7 @@
     chip.dataset.f = idx; chip.dataset.b = bIdx; // renderFilmstripActiveOnly (playback.js)
     chip.textContent = String(bIdx + 1);
     chip.title = 'Zwischenposition ' + (bIdx + 1) + (between.name ? ' — ' + between.name : '')
-      + ' bearbeiten — zwischen „' + f.name + '“ und „' + (next ? next.name : '?') + '“ (umbenennen per Rechtsklick' + hint + ')';
+      + ' bearbeiten — zwischen „' + f.name + '“ und „' + (next ? next.name : '?') + '“ (umbenennen per Rechtsklick, ziehen setzt ihren Zeitpunkt)';
     chip.addEventListener('click', function(){ enterBetweenEdit(idx, bIdx); });
     chip.addEventListener('contextmenu', function(e){ e.preventDefault(); openBetweenRenamePopover(chip, idx, bIdx); });
     var del = chipWrap.appendChild(document.createElement('button'));
@@ -383,74 +387,46 @@
     return chipWrap;
   }
 
-  // span: the song time from this Bild to the next ([t0, t1], filmBarSpans) — its bars are listed here.
+  // span: the song time from this Bild to the next ([t0, t1], filmBarSpans) — its bars are listed here,
+  // the Zwischenpositionen between them (without bars just those). Tempo and Drehungen open in the
+  // Übergang dialog: on the desktop rail its button covers the move's stretch of rail, on the phone it
+  // heads the move (css/app.css). A set tempo colours the rail (desktop) or the bracket (phone).
   function buildBetweenConnector(f, idx, span){
     var wrap = document.createElement('div');
     var next = state.formations[idx + 1];
     var turns = next ? moveTurnSummary(f) : null;
     var anySpeed = [f].concat(f.betweens || []).some(function(s){ return sanitizeSpeedCurve(s.speedCurve); });
-    wrap.className = 'film-connector' + (anySpeed ? ' speed-set' : '') + (turns ? ' turn-set' : '');
+    wrap.className = 'film-connector' + (anySpeed ? ' speed-set' : '') + (turns ? ' turn-set' : '') + (moveDlg && moveDlg.fid === f.id ? ' sel' : '');
     wrap.dataset.f = idx;
+    var head = wrap.appendChild(document.createElement('div'));
+    head.className = 'film-move-head';
+    var open = head.appendChild(document.createElement('button'));
+    open.type = 'button';
+    open.className = 'film-move-open';
+    open.setAttribute('aria-haspopup', 'dialog');
+    open.setAttribute('aria-label', 'Übergang von „' + f.name + '“ zu „' + next.name + '“: Tempo und Drehungen');
+    open.title = 'Übergang zu „' + next.name + '“ – Tempo, Zwischenpositionen und Drehungen' + (anySpeed ? ' (eigenes Tempo)' : '');
+    open.appendChild(document.createElement('span')).textContent = 'Übergang';
+    open.appendChild(svgIcon('chevron-right', 12));
+    open.addEventListener('click', function(){ openMoveDialog(idx, 0); });
 
-    var chips = document.createElement('div');
-    chips.className = 'film-between-chips';
-    (f.betweens || []).forEach(function(between, bIdx){
-      var chipWrap = buildBetweenChip(f, idx, bIdx, ', verschieben per Ziehen — auch in eine andere Lücke');
-      chipWrap.draggable = true;
-      chipWrap.dataset.f = idx; chipWrap.dataset.b = bIdx;
-      chipWrap.addEventListener('dragstart', function(e){
-        betweenDragEl = chipWrap;
-        chipWrap.classList.add('dragging');
-        startBetweenDrag(e, idx, bIdx);
-      });
-      // Like the Bild cards: the DOM previews the new place while dragging, the data follows once.
-      chipWrap.addEventListener('dragend', function(){
-        chipWrap.classList.remove('dragging');
-        betweenDragEl = null;
-        if(endBetweenDrag()) return; // dropped onto the dock's timeline
-        var to = chipWrap.closest('.film-connector');
-        if(!to) return;
-        moveBetween(idx, bIdx, +to.dataset.f, Array.prototype.indexOf.call(chipWrap.parentNode.children, chipWrap));
-      });
-      chips.appendChild(chipWrap);
-    });
-
-    var addBtn = document.createElement('button');
-    addBtn.type = 'button';
-    addBtn.className = 'film-between-add';
-    addBtn.appendChild(svgIcon('plus', 12));
-    addBtn.title = 'Zwischenposition hinzufügen — eine zusätzliche Pose auf dem Weg zu „' + (next ? next.name : '?') + '“, ohne eigenes Bild';
-    addBtn.addEventListener('click', function(){ addBetween(idx); });
-
-    // Dropping a dragged Zwischenposition here — between its chips, or into an empty gap.
-    wrap.addEventListener('dragover', function(e){
-      if(!betweenDragEl) return;
-      e.preventDefault();
-      var over = e.target.closest && e.target.closest('.film-between-chip-wrap');
-      if(over === betweenDragEl) return;
-      if(!over || over.parentNode !== chips){ if(betweenDragEl.parentNode !== chips) chips.appendChild(betweenDragEl); return; }
-      var rect = over.getBoundingClientRect();
-      var before = getComputedStyle(wrap).flexDirection === 'column' ? (e.clientY - rect.top) < rect.height / 2 : (e.clientX - rect.left) < rect.width / 2; // chips flow in the move's own row (#2089)
-      chips.insertBefore(betweenDragEl, before ? over : over.nextSibling);
-    });
-    wrap.addEventListener('drop', function(e){ if(betweenDragEl) e.preventDefault(); });
-
-    // The bars of the move with their Figuren (#2183), the Zwischenpositionen between them. The chips
-    // with their + stay for phones, where the list doesn't fit (css/app.css).
-    var bars = buildFilmBars(span, idx, idx + 1), head = wrap;
+    var bars = buildFilmBars(span, idx, idx + 1);
     if(bars){
-      // Tempo and Drehungen hold per leg: those of the leg out of the Bild head its bars, each
-      // Zwischenposition's own sit on its row (buildFilmBars). A bracket spans the move's bars (#2186).
-      wrap.classList.add('has-bars');
-      head = wrap.appendChild(document.createElement('div'));
-      head.className = 'film-move-head';
       wrap.appendChild(bars);
+      if(bars.querySelector('.film-bar')) wrap.classList.add('has-bars'); // a bracket spans the move's bars on the phone (#2186)
     }
-    wrap.appendChild(chips);
-    wrap.appendChild(addBtn);
-    head.appendChild(buildSpeedCurveButton(f));
-    var headTurns = bars ? moveTurnSummary(f, 0) : turns; // without the bars' rows: the whole move
-    if(headTurns) head.appendChild(buildCoupleTurnBadge(headTurns, idx, bars ? 0 : undefined));
+    if(!wrap.classList.contains('has-bars')){
+      var addBtn = wrap.appendChild(document.createElement('button'));
+      addBtn.type = 'button';
+      addBtn.className = 'film-between-add';
+      addBtn.appendChild(svgIcon('plus', 12));
+      addBtn.title = 'Zwischenposition hinzufügen — eine zusätzliche Pose auf dem Weg zu „' + next.name + '“, ohne eigenes Bild';
+      addBtn.setAttribute('aria-label', 'Zwischenposition hinzufügen');
+      addBtn.addEventListener('click', function(){ addBetween(idx); });
+    }
+    // Drehungen hold per leg: those of the leg out of the Bild head the move, each Zwischenposition's own sit on its row.
+    var headTurns = moveTurnSummary(f, 0);
+    if(headTurns) head.appendChild(buildCoupleTurnBadge(headTurns, idx, 0));
     return wrap;
   }
 
@@ -481,26 +457,21 @@
   var filmGapOpen = {}; // folded runs of bars without a Figur, by their first bar's time
   function buildFilmBars(span, fIdx, slot){
     var bars = span ? barsBetween(span[0], span[1]) : []; // js/beats.js
-    if(!bars.length) return null;
+    var f = fIdx === undefined ? null : state.formations[fIdx], len = span ? span[1] - span[0] : 1;
+    var reached = f ? betweenTimes(fIdx).map(function(x){ return (span ? span[0] : 0) + x * len; }) : [], k = 0; // js/state.js
+    if(!bars.length && !reached.length) return null;
     var list = document.createElement('div');
     list.className = 'film-bars';
-    var f = fIdx === undefined ? null : state.formations[fIdx], len = span[1] - span[0];
-    var reached = f ? betweenTimes(fIdx).map(function(x){ return span[0] + x * len; }) : [], k = 0; // js/state.js
+    // Which legs run by their own Geschwindigkeitsverlauf: their stretch of the rail is green (desktop).
+    var legSet = f ? [f].concat(f.betweens || []).map(function(s){ return !!sanitizeSpeedCurve(s.speedCurve); }) : [];
     // A Zwischenposition: its number (click: pose it on the stage) and its name, typed right here —
-    // clicking into the name poses it too. The row is dragged like a Bild card: onto a bar line here
-    // or onto the dock's timeline (#2265).
+    // clicking into the name poses it too. Dragged by its diamond on the rail (desktop, railPress) onto
+    // a bar line here or onto the dock's timeline (#2265).
     function betweenRow(){
       var row = list.appendChild(document.createElement('div')), between = f.betweens[k], bIdx = k;
-      row.className = 'film-bar-between';
-      row.appendChild(buildBetweenChip(f, fIdx, bIdx, ', ziehen auf einen Takt oder auf die Zeitleiste unten setzt ihren Zeitpunkt'));
-      row.draggable = true;
-      row.addEventListener('pointerdown', function(e){ row.draggable = !e.target.closest('input'); }); // a draggable row would drag instead of selecting text in the name
-      row.addEventListener('dragstart', function(e){
-        if(e.target !== row) return; // text dragged out of the name
-        row.classList.add('dragging');
-        startBetweenDrag(e, fIdx, bIdx);
-      });
-      row.addEventListener('dragend', function(){ row.classList.remove('dragging'); endBetweenDrag(); });
+      row.className = 'film-bar-between' + (legSet[k + 1] ? ' leg-set' : '');
+      row.dataset.f = fIdx; row.dataset.b = bIdx;
+      row.appendChild(buildBetweenChip(f, fIdx, bIdx));
       var name = row.appendChild(document.createElement('input'));
       name.type = 'text';
       name.className = 'film-between-name';
@@ -523,15 +494,14 @@
         updatePlaybarInfo(); // the playbar's name readout also carries a Zwischenposition's own name
       });
       name.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === 'Escape'){ e.preventDefault(); name.blur(); } });
-      row.appendChild(buildSpeedCurveButton(between)); // Tempo and Drehungen of the leg out of it
-      var legTurns = moveTurnSummary(f, bIdx + 1);
+      var legTurns = moveTurnSummary(f, bIdx + 1); // the Drehungen of the leg out of it
       if(legTurns) row.appendChild(buildCoupleTurnBadge(legTurns, fIdx, bIdx + 1));
       k++;
     }
     bars.forEach(function(b, n){
       while(k < reached.length && reached[k] <= b.t + 0.01) betweenRow();
       var row = list.appendChild(document.createElement('div'));
-      row.className = 'film-bar';
+      row.className = 'film-bar' + (legSet[k] ? ' leg-set' : '');
       row.dataset.t = b.t; row.dataset.end = b.end; // the bar lines a dragged Bild card can land on
       var free = !reached.some(function(t){ return Math.abs(t - b.t) < 0.05; }); // no Zwischenposition reached on this bar line
       // A new Bild can't be reached where a Bild or Zwischenposition already is: no move without time.
@@ -577,10 +547,12 @@
       if(row && row.classList.contains('film-bar') && !row.querySelector('.film-bar-fig').value){ run.push(row); return; }
       if(run.length > 3){
         var key = run[0].dataset.t, gap = list.insertBefore(document.createElement('details'), run[0]);
-        gap.className = 'film-bars-gap';
+        gap.className = 'film-bars-gap' + (run[0].classList.contains('leg-set') ? ' leg-set' : ''); // a run never spans a Zwischenposition
         gap.open = !!filmGapOpen[key];
         gap.addEventListener('toggle', function(){ filmGapOpen[key] = gap.open; });
-        gap.appendChild(document.createElement('summary')).textContent = run.length + ' Takte ohne Figur';
+        var sum = gap.appendChild(document.createElement('summary'));
+        sum.textContent = run.length + ' Takte ohne Figur';
+        sum.dataset.range = run[0].querySelector('.film-bar-n').textContent + '–' + run[run.length - 1].querySelector('.film-bar-n').textContent; // the rail's number column (desktop)
         run.forEach(function(r){ gap.appendChild(r); });
       }
       run = [];
@@ -667,89 +639,55 @@
     return moveTurnChecks(fIdx).some(function(c){ return c.actual !== c.set; });
   }
 
-  // Marks a move with a set Drehung im Paar, Eigendrehung or Kreisbahn (set in the selection bar under the
-  // stage, in the Bild or in one of its Zwischenpositionen).
-  // leg: only the leg out of that stop of the move (see moveTurnSummary), else the whole move.
+  // Marks a leg with a set Drehung im Paar, Eigendrehung or Kreisbahn (set in the selection bar under the
+  // stage, in the Bild or in one of its Zwischenpositionen); a click opens the Übergang on that leg.
+  // leg: the leg out of that stop of the move (see moveTurnSummary).
   function buildCoupleTurnBadge(lines, fIdx, leg){
-    var badge = document.createElement('button'), key = fIdx + (leg === undefined ? '' : ':' + leg);
+    var badge = document.createElement('button');
     badge.type = 'button';
     badge.className = 'film-between-turn';
     badge.dataset.f = fIdx;
-    badge.setAttribute('aria-label', 'Übersicht der Drehungen');
     badge.setAttribute('aria-haspopup', 'dialog');
     badge.appendChild(svgIcon('turn', 12));
-    var to = leg === undefined ? state.formations[fIdx + 1].name : legToName(fIdx, leg);
-    badge.title = 'Drehungen auf dem Weg zu „' + to + '“ — ' + lines.join('; ') + ' (klicken für die Übersicht)';
-    if(moveTurnChecks(fIdx).some(function(c){ return c.actual !== c.set && (leg === undefined || c.i === leg); })){
+    badge.title = 'Drehungen auf dem Weg zu „' + legToName(fIdx, leg) + '“ — ' + lines.join('; ') + ' (klicken öffnet den Übergang)';
+    if(moveTurnChecks(fIdx).some(function(c){ return c.actual !== c.set && c.i === leg; })){
       badge.classList.add('film-between-turn--warn');
       badge.title = 'Eine Drehung passt nicht mehr zu „' + state.formations[fIdx + 1].name + '“ — ' + badge.title;
     }
-    badge.addEventListener('click', function(){
-      if(turnOverviewEl && turnOverviewEl.dataset.key === key){ closeTurnOverview(); return; }
-      openTurnOverview(badge, fIdx, leg);
-      turnOverviewEl.dataset.key = key;
-    });
+    badge.setAttribute('aria-label', badge.title);
+    badge.addEventListener('click', function(){ openMoveDialog(fIdx, leg); });
     return badge;
   }
 
-  // Übersicht der Drehungen (#2050): everything set on the move out of Bild fIdx, leg by leg —
-  // every Drehung runs to the next stop, Bild or Zwischenposition. First each couple's Paardrehung,
-  // then each person's Eigendrehung, then the Kreisbahnen.
-  var turnOverviewEl = null;
-  function closeTurnOverview(){
-    if(!turnOverviewEl) return;
-    turnOverviewEl.remove();
-    turnOverviewEl = null;
-    document.removeEventListener('pointerdown', onTurnOverviewOutside, true);
-    document.removeEventListener('keydown', onTurnOverviewKey);
-  }
-  function onTurnOverviewOutside(e){
-    if(turnOverviewEl.contains(e.target) || (e.target.closest && e.target.closest('.film-between-turn'))) return;
-    closeTurnOverview();
-  }
-  function onTurnOverviewKey(e){ if(e.key === 'Escape') closeTurnOverview(); }
   // The name of where the leg out of stop `leg` of the move out of Bild fIdx ends (0 = the Bild).
   function legToName(fIdx, leg){
     var b = (state.formations[fIdx].betweens || [])[leg];
     return b ? (b.name || 'Zwischenposition ' + (leg + 1)) : state.formations[fIdx + 1].name;
   }
-  // leg: only that leg of the move (see moveTurnSummary).
-  function openTurnOverview(anchorEl, fIdx, leg){
-    closeTurnOverview();
-    var f = state.formations[fIdx], next = state.formations[fIdx + 1];
-    var stops = [f].concat(f.betweens || []).map(function(s, i){ return leg === undefined || i === leg ? s : {}; });
+  // Übersicht der Drehungen (#2050), in the Übergang dialog: everything set on the move out of Bild
+  // fIdx, leg by leg — every Drehung runs to the next stop, Bild or Zwischenposition. First each couple's
+  // Paardrehung, then each person's Eigendrehung, then the Kreisbahnen. False when nothing is set.
+  function fillTurnOverview(pop, fIdx){
+    var f = state.formations[fIdx], stops = [f].concat(f.betweens || []);
     function toName(i){ return legToName(fIdx, i); }
-    var checks = {};
+    var checks = {}, any = false, anyOff = false;
     moveTurnChecks(fIdx).forEach(function(c){ checks[c.field + '|' + c.i + '|' + c.key] = c.actual; });
-    var anyOff = false;
     function deg(v){ return roundNum(Math.abs(v)) + '°' + (v > 0 ? ' ↻' : v < 0 ? ' ↺' : ''); }
     function part(v, i, field, key){
-      var actual = checks[field + '|' + i + '|' + key], text = deg(v) + (stops.length > 1 && leg === undefined ? ' bis „' + toName(i) + '“' : '');
+      var actual = checks[field + '|' + i + '|' + key], text = deg(v) + (stops.length > 1 ? ' bis „' + toName(i) + '“' : '');
       if(actual === undefined || actual === v) return text;
       anyOff = true;
       return text + ' ⚠ tatsächlich ' + deg(actual);
     }
     function order(k){ return state.dancers.findIndex(function(d){ return d.id === baseDancerId(k); }) * 2 + (isFollowKey(k) ? 1 : 0); }
-    var pop = document.createElement('div');
-    pop.className = 'between-rename-popover turn-overview';
-    pop.dataset.f = fIdx;
-    pop.setAttribute('role', 'dialog');
-    var heading = 'Drehungen bis „' + (leg === undefined ? next.name : toName(leg)) + '“';
-    pop.setAttribute('aria-label', heading);
-    var head = document.createElement('h4');
-    head.textContent = heading;
-    pop.appendChild(head);
     function section(title, rows){
       if(!rows.length) return;
-      var h = document.createElement('h5');
-      h.textContent = title;
-      pop.appendChild(h);
+      any = true;
+      pop.appendChild(document.createElement('h4')).textContent = title;
       rows.forEach(function(r){
         var row = document.createElement('p');
         if(r.parts.join().indexOf('⚠') !== -1) row.className = 'turn-overview-warn';
-        var who = document.createElement('b');
-        who.textContent = r.who;
-        row.appendChild(who);
+        row.appendChild(document.createElement('b')).textContent = r.who;
         row.appendChild(document.createTextNode(' ' + r.parts.join(' · ')));
         pop.appendChild(row);
       });
@@ -769,48 +707,23 @@
       (sanitizeOrbits(s.orbits) || []).forEach(function(g){ orbits.push({who: g.ids.map(markerDisplayName).join(', ') + orbitPivotLabel(g) + ':', parts: [part(g.turn, i, 'orbits', g.ids.join())]}); });
     });
     section('Kreisbahn', orbits);
-    var legend = document.createElement('p');
+    if(!any) return false;
+    var legend = pop.appendChild(document.createElement('p'));
     legend.className = 'turn-overview-legend';
     legend.textContent = '↻ im Uhrzeigersinn, ↺ dagegen' + (anyOff ? '. ⚠ Die Bewegung endet immer auf dem nächsten Bild. Steht dort jemand anders, als die Drehung ergibt, dreht er so weit, wie es dorthin passt — neu setzen oder das Bild anpassen.' : '');
-    pop.appendChild(legend);
-    document.body.appendChild(pop);
-    turnOverviewEl = pop;
-    var rect = anchorEl.getBoundingClientRect(), pr = pop.getBoundingClientRect();
-    pop.style.left = Math.min(Math.max(rect.left + rect.width / 2, pr.width / 2 + 8), window.innerWidth - pr.width / 2 - 8) + 'px';
-    var top = rect.bottom + 8;
-    if(top + pr.height > window.innerHeight - 8) top = Math.max(8, rect.top - pr.height - 8);
-    pop.style.top = top + 'px';
-    document.addEventListener('pointerdown', onTurnOverviewOutside, true);
-    document.addEventListener('keydown', onTurnOverviewKey);
+    return true;
   }
 
-  // Opens the Geschwindigkeitsverlauf graph for the move out of this Bild (see speedEase in
-  // state.js). Like the "+", it only shows on hover while the move uses the standard profile;
-  // once a curve is drawn it stays visible, highlighted, so the gap shows that it's not standard.
-  // The Geschwindigkeitsverlauf of one leg: out of `stop`, a Bild or a Zwischenposition, to the next stop.
-  function buildSpeedCurveButton(f){
-    var custom = !!sanitizeSpeedCurve(f.speedCurve), leg = legById(f.id);
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'film-between-speed' + (custom ? ' custom' : '');
-    btn.dataset.fid = f.id;
-    btn.setAttribute('aria-label', 'Geschwindigkeitsverlauf');
-    btn.setAttribute('aria-haspopup', 'dialog');
-    btn.appendChild(svgIcon('speed', 14));
-    btn.title = 'Geschwindigkeitsverlauf auf dem Weg zu „' + (leg ? leg.to : '?') + '“ — '
-      + (custom ? 'eigener Verlauf' : 'Standard') + ' (klicken zum Bearbeiten)';
-    btn.addEventListener('click', function(){
-      if(speedPopover && speedPopover.fid === f.id){ closeSpeedCurvePopover(); return; }
-      openSpeedCurvePopover(btn, f.id);
-    });
-    return btn;
-  }
-
-  /* ---------- Geschwindigkeitsverlauf: speed over the course of one move, drawn as a graph ----------
-     SPEED_SAMPLES handles from Start to Ziel; dragging sets the one nearest the pointer to its height
-     (and fills any skipped in between, so a sweep draws the whole curve). Edits go straight into the
-     Bild — looked up by id each time, so an undo while the popover is open can't strand it on a
-     stale object — and are saved once the pointer is released. */
+  /* ---------- Übergang (#2272): Tempo, Zwischenpositionen und Drehungen eines Übergangs ----------
+     The move from one Bild to the next in one dialog: a ruler of exactly its bars (without bars its
+     stretch of time) with the Geschwindigkeitsverlauf over it, one segment per leg between the
+     Zwischenpositionen (speedCurve on the stop the leg leaves from, see speedEase in js/state.js); the
+     Zwischenpositionen as boxes on the ruler that drag (or step with ←/→) onto another bar line; which
+     leg to edit; the presets as small pictures; the Drehungen of every leg. A bottom sheet on the phone
+     (css/dialogs.css). The move is looked up by its Bild's id each time, so undo or a remote change while
+     it is open redraws it (renderFilmstrip → refreshMoveDialog) instead of stranding it on a stale object.
+     Curve points: dragging sets the one nearest the pointer to its height (and fills any skipped in
+     between, so a sweep draws the whole curve); saved once the pointer is released. */
   var SPEED_PRESETS = [
     {label: 'Standard', curve: null},
     {label: 'Gleichmäßig', curve: [1, 1, 1, 1, 1]},
@@ -818,142 +731,167 @@
     {label: 'Beschleunigen', curve: [0.1, 0.35, 0.6, 0.85, 1]},
     {label: 'Abbremsen', curve: [1, 0.85, 0.6, 0.35, 0.1]}
   ];
-  var speedPopover = null;
-  // A stop of some move — a Bild or one of its Zwischenpositionen — by id, with the names of both
-  // ends of the leg out of it; null when nothing follows it.
-  function legById(id){
-    for(var i = 0; i + 1 < state.formations.length; i++){
-      var f = state.formations[i], stops = [f].concat(f.betweens || []);
-      for(var k = 0; k < stops.length; k++) if(stops[k].id === id){
-        return {stop: stops[k], from: k ? stops[k].name || 'Zwischenposition ' + k : f.name, to: legToName(i, k)};
-      }
+  // A smooth path through curve samples spread over x0..x0+w, value 1 at y0-h: {line, area, pts}.
+  function curvePath(c, x0, w, y0, h){
+    var P = c.map(function(v, i){ return [x0 + w * i / (c.length - 1), y0 - h * v]; });
+    var d = 'M' + P[0][0].toFixed(1) + ',' + P[0][1].toFixed(1);
+    for(var i = 0; i < P.length - 1; i++){
+      var p0 = P[i - 1] || P[i], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2] || p2;
+      d += 'C' + (p1[0] + (p2[0] - p0[0]) / 6).toFixed(1) + ',' + (p1[1] + (p2[1] - p0[1]) / 6).toFixed(1) + ' '
+        + (p2[0] - (p3[0] - p1[0]) / 6).toFixed(1) + ',' + (p2[1] - (p3[1] - p1[1]) / 6).toFixed(1) + ' ' + p2[0].toFixed(1) + ',' + p2[1].toFixed(1);
     }
-    return null;
+    return {line: d, area: d + 'L' + (x0 + w).toFixed(1) + ',' + y0 + 'L' + x0.toFixed(1) + ',' + y0 + 'Z', pts: P};
   }
-  function closeSpeedCurvePopover(){
-    if(!speedPopover) return;
-    document.removeEventListener('pointerdown', speedPopover.onOutside, true);
-    document.removeEventListener('keydown', speedPopover.onKey);
-    speedPopover.el.remove();
-    speedPopover = null;
+  var moveBackdrop = document.getElementById('moveBackdrop'), moveBodyEl = document.getElementById('moveBody');
+  var moveDlg = null; // {fid: the Bild the move leaves, leg: the one being edited, busy: a gesture runs in the ruler}
+  function moveDlgIdx(){
+    var i = moveDlg ? state.formations.findIndex(function(f){ return f.id === moveDlg.fid; }) : -1;
+    return i >= 0 && i + 1 < state.formations.length ? i : -1;
   }
-  function openSpeedCurvePopover(anchorEl, fid){
-    closeSpeedCurvePopover();
-    function bild(){ var l = legById(fid); return l ? l.stop : null; } // the stop the leg leaves from
-    function nextBild(){ return legById(fid); }
-    if(!bild() || !nextBild()) return;
+  function markMoveSel(){
+    var i = moveDlgIdx();
+    Array.prototype.forEach.call(filmTrackEl.querySelectorAll('.film-connector'), function(c){ c.classList.toggle('sel', +c.dataset.f === i); });
+  }
+  function openMoveDialog(fIdx, leg){
+    if(!state.formations[fIdx + 1]) return;
+    closeBildMenu();
+    pausePlayback(); // js/playback.js
+    moveDlg = {fid: state.formations[fIdx].id, leg: leg || 0};
+    moveBackdrop.hidden = false;
+    renderMoveDialog();
+    markMoveSel();
+    moveBodyEl.querySelector('.move-leg[aria-pressed="true"], .move-graph').focus({preventScroll: true});
+  }
+  function closeMoveDialog(){
+    if(!moveDlg) return;
+    var i = moveDlgIdx();
+    moveDlg = null;
+    moveBackdrop.hidden = true;
+    markMoveSel();
+    var back = i >= 0 && filmTrackEl.querySelector('.film-connector[data-f="' + i + '"] .film-move-open'); // the list may have been rebuilt meanwhile
+    if(back && back.getClientRects().length) back.focus({preventScroll: true});
+  }
+  function refreshMoveDialog(){
+    if(!moveDlg || moveDlg.busy) return;
+    if(moveDlgIdx() < 0){ closeMoveDialog(); return; }
+    var a = document.activeElement, key = a && moveBodyEl.contains(a) ? a.getAttribute('data-focus') : null;
+    renderMoveDialog();
+    var again = key && moveBodyEl.querySelector('[data-focus="' + key + '"]');
+    if(again) again.focus({preventScroll: true});
+  }
+  document.getElementById('moveCloseBtn').addEventListener('click', closeMoveDialog);
+  moveBackdrop.addEventListener('click', function(e){ if(e.target === moveBackdrop) closeMoveDialog(); });
+  moveBackdrop.addEventListener('keydown', function(e){
+    if(e.key === 'Escape'){ e.preventDefault(); closeMoveDialog(); return; }
+    if(e.key !== 'Tab') return;
+    var f = Array.prototype.filter.call(moveBackdrop.querySelectorAll('button, [tabindex="0"]'), function(el){ return !el.disabled && el.getClientRects().length; });
+    var first = f[0], last = f[f.length - 1]; // the focus stays in the dialog
+    if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+  });
+  window.addEventListener('resize', function(){ if(moveDlg && !moveDlg.busy) refreshMoveDialog(); }); // the ruler is drawn to its width
 
-    var W = 240, H = 120, PAD = 8, n = SPEED_SAMPLES;
-    var pop = document.createElement('div');
-    pop.className = 'speed-curve-popover';
-    pop.setAttribute('role', 'dialog');
-    pop.setAttribute('aria-label', 'Geschwindigkeitsverlauf');
+  function renderMoveDialog(){
+    var fIdx = moveDlgIdx(), f = state.formations[fIdx], next = state.formations[fIdx + 1];
+    var stops = [f].concat(f.betweens || []), shares = [0].concat(betweenTimes(fIdx), [1]); // js/state.js
+    var spans = filmBarSpans(), span = spans && spans[fIdx + 1], len = span ? span[1] - span[0] : 0;
+    var bars = span ? barsBetween(span[0], span[1]) : []; // js/beats.js
+    var locked = !bildMarkMovable(fIdx); // js/marker.js: a view-only link, or someone else holds this Bild
+    if(moveDlg.leg >= stops.length) moveDlg.leg = stops.length - 1;
+    var n = SPEED_SAMPLES, focusIdx = moveDlg.point || 0;
+    function el(tag, cls, parent, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; (parent || moveBodyEl).appendChild(e); return e; }
+    function stopName(k){ return k ? stops[k].name || 'Zwischenposition ' + k : f.name; }
+    function legStop(){ var i = moveDlgIdx(); return i < 0 ? null : [state.formations[i]].concat(state.formations[i].betweens || [])[moveDlg.leg] || null; }
+    function shown(){ var s = legStop(); return sanitizeSpeedCurve(s && s.speedCurve) || STANDARD_SPEED_CURVE; }
+    moveBodyEl.innerHTML = '';
+    document.getElementById('moveTitle').textContent = 'Übergang ' + (fIdx + 1) + ' → ' + (fIdx + 2);
 
-    var head = document.createElement('div');
-    head.className = 'speed-curve-head';
-    var title = document.createElement('div');
-    title.className = 'speed-curve-title';
-    var closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'speed-curve-close';
-    closeBtn.setAttribute('aria-label', 'Schließen');
-    closeBtn.appendChild(svgIcon('x', 12));
-    closeBtn.addEventListener('click', closeSpeedCurvePopover);
-    head.appendChild(title);
-    head.appendChild(closeBtn);
-
-    var plot = document.createElement('div');
-    plot.className = 'speed-curve-plot';
-    var yLab = document.createElement('div');
-    yLab.className = 'speed-curve-ylab';
-    yLab.innerHTML = '<span>schnell</span><span>langsam</span>';
-    var svg = document.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('class', 'speed-curve-graph');
-    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-    svg.setAttribute('tabindex', '0');
-    svg.setAttribute('aria-label', 'Geschwindigkeitsverlauf — Pfeiltasten links/rechts wählen einen Punkt, hoch/runter ändern das Tempo');
-    function svgEl(tag, cls){ var el = document.createElementNS(SVG_NS, tag); if(cls) el.setAttribute('class', cls); svg.appendChild(el); return el; }
-    for(var g = 1; g < n - 1; g++){
-      var gl = svgEl('line', 'speed-curve-grid');
-      gl.setAttribute('x1', px(g)); gl.setAttribute('x2', px(g)); gl.setAttribute('y1', PAD); gl.setAttribute('y2', H - PAD);
-    }
-    var area = svgEl('path', 'speed-curve-area');
-    var line = svgEl('path', 'speed-curve-line');
-    var dots = [];
-    for(var d = 0; d < n; d++) dots.push(svgEl('circle', 'speed-curve-dot'));
-    plot.appendChild(yLab);
-    plot.appendChild(svg);
-    var xLab = document.createElement('div');
-    xLab.className = 'speed-curve-xlab';
-    xLab.innerHTML = '<span>Start</span><span>Ziel</span>';
-
-    var presets = document.createElement('div');
-    presets.className = 'speed-curve-presets';
-    var presetBtns = SPEED_PRESETS.map(function(pr){
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'speed-curve-preset';
-      b.textContent = pr.label;
-      b.addEventListener('click', function(){ commit(pr.curve ? pr.curve.slice() : null); });
-      presets.appendChild(b);
-      return b;
+    var route = el('div', 'move-route');
+    [[fIdx, f], [fIdx + 1, next]].forEach(function(x){
+      var r = el('p', null, route);
+      el('span', 'move-num', r, String(x[0] + 1));
+      el('span', 'move-name', r, x[1].name);
     });
+    var t0 = span ? span[0] : null, t1 = span ? span[1] : null;
+    el('p', 'move-meta', null, bars.length ? bars.length + (bars.length === 1 ? ' Takt' : ' Takte') + ' · Takt ' + bars[0].n + ' bis ' + bars[bars.length - 1].n
+      : t0 !== null ? formatTime(t0) + ' bis ' + formatTime(t1) : 'Ohne Lied im Takt: die Länge ergibt sich aus der Wiedergabe.'); // js/marker.js
 
-    var hint = document.createElement('p');
-    hint.className = 'speed-curve-hint';
-    hint.textContent = 'Die Form zählt, nicht die Höhe – die Kurve wird auf Strecke und Dauer der Bewegung skaliert.';
-
-    pop.appendChild(head);
-    pop.appendChild(plot);
-    pop.appendChild(xLab);
-    pop.appendChild(presets);
-    pop.appendChild(hint);
-    document.body.appendChild(pop);
-
-    function px(i){ return PAD + (W - 2*PAD) * i / (n - 1); }
-    function py(v){ return H - PAD - (H - 2*PAD) * v; }
-    var focusIdx = 0;
-    function shown(){ return sanitizeSpeedCurve(bild() && bild().speedCurve) || STANDARD_SPEED_CURVE; }
-    function redraw(){
-      var f = bild(), nx = nextBild();
-      if(!f || !nx){ closeSpeedCurvePopover(); return; }
-      var custom = !!sanitizeSpeedCurve(f.speedCurve), c = shown();
-      title.textContent = '„' + nx.from + '“ → „' + nx.to + '“';
-      pop.classList.toggle('custom', custom);
-      var pts = c.map(function(v, i){ return px(i).toFixed(1) + ',' + py(v).toFixed(1); });
-      line.setAttribute('d', 'M' + pts.join('L'));
-      area.setAttribute('d', 'M' + px(0) + ',' + py(0) + 'L' + pts.join('L') + 'L' + px(n - 1) + ',' + py(0) + 'Z');
-      dots.forEach(function(dot, i){
-        dot.setAttribute('cx', px(i)); dot.setAttribute('cy', py(c[i])); dot.setAttribute('r', i === focusIdx && svg === document.activeElement ? 6 : 4.5);
-        dot.classList.toggle('focus', i === focusIdx && svg === document.activeElement);
-      });
-      presetBtns.forEach(function(b, i){
-        var pc = SPEED_PRESETS[i].curve;
-        b.classList.toggle('active', custom ? !!pc && pc.every(function(v, k){ return Math.abs(v - c[k]) < 0.005; }) : !pc);
+    el('h3', null, null, 'Tempo');
+    if(stops.length > 1){
+      var legs = el('div', 'move-legs');
+      legs.setAttribute('role', 'group');
+      legs.setAttribute('aria-label', 'Wegstück');
+      stops.forEach(function(s, k){
+        var b = el('button', 'move-leg', legs);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(k === moveDlg.leg));
+        b.setAttribute('data-focus', 'leg' + k);
+        b.setAttribute('aria-label', 'Tempo von „' + stopName(k) + '“ bis „' + legToName(fIdx, k) + '“');
+        if(k === 0 || k === stops.length - 1) el('span', null, b, k ? 'ab' : 'bis'); // „bis 1“, „1 – 2“, „ab 2“
+        if(k) el('i', 'move-chip', b, String(k));
+        if(k && k < stops.length - 1) el('span', null, b, '–');
+        if(k < stops.length - 1) el('i', 'move-chip', b, String(k + 1));
+        b.addEventListener('click', function(){ moveDlg.leg = k; moveDlg.point = 0; refreshMoveDialog(); });
       });
     }
-    // Live edits only touch the Bild; the save (history snapshot, persistence) and the filmstrip
-    // refresh happen once per gesture, in commit().
+
+    // The ruler: the bars of the move (or its stretch of time), the curve of every leg over it.
+    var ruler = el('div', 'move-ruler'), W = Math.max(200, Math.round(ruler.clientWidth));
+    var TOP = 20, TH = 84, BASE = TOP + TH, STRIP = 9, H = BASE + STRIP + (bars.length ? 19 : 2); // TOP: room for the tip over a dragged box
+    function X(share){ return Math.max(0, Math.min(W, share * W)); }
+    function barX(t){ return X((t - span[0]) / len); }
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'move-graph');
+    svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.setAttribute('tabindex', '0');
+    svg.setAttribute('role', 'application'); // its own keys, told in the label
+    svg.setAttribute('data-focus', 'graph');
+    svg.setAttribute('aria-label', 'Tempo von „' + stopName(moveDlg.leg) + '“ bis „' + legToName(fIdx, moveDlg.leg) + '“, oben schnell, unten langsam — Pfeiltasten links/rechts wählen einen Punkt, hoch/runter ändern das Tempo');
+    ruler.appendChild(svg);
+    function legX(k){ return [X(shares[k]), X(shares[k + 1])]; }
+    function draw(){
+      var h = '';
+      if(bars.length){
+        bars.forEach(function(b, j){
+          var x0 = barX(b.t), x1 = barX(b.end);
+          h += '<rect class="move-bar' + (j % 2 ? ' odd' : '') + '" x="' + x0.toFixed(1) + '" y="' + BASE + '" width="' + Math.max(0, x1 - x0).toFixed(1) + '" height="' + STRIP + '"/>';
+          if(j) h += '<line class="move-tick" x1="' + x0.toFixed(1) + '" x2="' + x0.toFixed(1) + '" y1="' + BASE + '" y2="' + (BASE + STRIP) + '"/>';
+          if(bars.length <= 16 || j % 4 === 0) h += '<text class="move-bn" x="' + ((x0 + x1) / 2).toFixed(1) + '" y="' + (BASE + STRIP + 15) + '">' + b.n + '</text>';
+        });
+      }else h += '<rect class="move-bar" x="0" y="' + BASE + '" width="' + W + '" height="' + STRIP + '"/>';
+      stops.forEach(function(s, k){
+        var x = legX(k), c = sanitizeSpeedCurve(s.speedCurve), on = k === moveDlg.leg, p = curvePath(c || STANDARD_SPEED_CURVE, x[0] + 6, Math.max(1, x[1] - x[0] - 12), BASE - 1, TH - 6);
+        var cls = (c ? ' custom' : '') + (on ? ' on' : ' dim');
+        h += '<path class="move-area' + cls + '" d="' + p.area + '"/><path class="move-line' + cls + '" d="' + p.line + '"/>';
+        if(on && !locked) p.pts.forEach(function(q, i){ h += '<circle class="move-dot' + (c ? ' custom' : '') + (i === focusIdx && svg === document.activeElement ? ' focus' : '') + '" cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="' + (i === focusIdx && svg === document.activeElement ? 6 : 4.5) + '"/>'; });
+        if(k) h += '<line class="move-split" x1="' + x[0].toFixed(1) + '" x2="' + x[0].toFixed(1) + '" y1="' + (TOP - 6) + '" y2="' + BASE + '"/>';
+      });
+      svg.innerHTML = h;
+    }
+    draw();
+    svg.addEventListener('focus', draw);
+    svg.addEventListener('blur', draw);
+
+    // Live edits only touch the stop; the save (one Rückgängig step) and the list follow per gesture.
     function setCurve(c){
-      var f = bild();
-      if(!f) return;
+      var s = legStop();
+      if(!s) return;
       if(c && Math.max.apply(null, c) < 0.05) c[focusIdx] = 0.05;
-      f.speedCurve = sanitizeSpeedCurve(c);
-      redraw();
+      s.speedCurve = sanitizeSpeedCurve(c);
+      moveDlg.point = focusIdx;
+      draw();
+      syncPresets();
     }
     function commit(c){
       if(arguments.length) setCurve(c);
       saveState();
-      renderFilmstrip();
+      renderFilmstrip(); // the rail's green stripe; redraws this dialog too
     }
-
-    var dragging = false, lastIdx = null;
+    var lastIdx = null;
     function applyPointer(e){
-      var r = svg.getBoundingClientRect();
-      var fx = ((e.clientX - r.left) / r.width * W - PAD) / (W - 2*PAD);
-      var fy = ((e.clientY - r.top) / r.height * H - PAD) / (H - 2*PAD);
-      var i = Math.max(0, Math.min(n - 1, Math.round(fx * (n - 1))));
-      var v = Math.max(0, Math.min(1, 1 - fy));
+      var r = svg.getBoundingClientRect(), x = legX(moveDlg.leg), px = e.clientX - r.left, py = e.clientY - r.top;
+      var i = Math.max(0, Math.min(n - 1, Math.round((px - x[0] - 6) / Math.max(1, x[1] - x[0] - 12) * (n - 1))));
+      var v = Math.max(0, Math.min(1, (BASE - 1 - py) / (TH - 6)));
       var c = shown().slice();
       if(lastIdx !== null && Math.abs(i - lastIdx) > 1){
         var step = i > lastIdx ? 1 : -1, v0 = c[lastIdx];
@@ -964,24 +902,32 @@
       setCurve(c);
     }
     svg.addEventListener('pointerdown', function(e){
+      if(e.button !== 0) return;
+      var px = e.clientX - svg.getBoundingClientRect().left, k = 0;
+      while(k + 1 < stops.length && X(shares[k + 1]) <= px) k++;
       e.preventDefault();
-      svg.focus();
-      dragging = true; lastIdx = null;
+      if(k !== moveDlg.leg){ moveDlg.leg = k; moveDlg.point = 0; renderMoveDialog(); moveBodyEl.querySelector('.move-graph').focus({preventScroll: true}); return; } // another leg: choose it
+      svg.focus({preventScroll: true});
+      if(locked) return;
+      moveDlg.busy = true; lastIdx = null;
       svg.setPointerCapture(e.pointerId);
       applyPointer(e);
+      function move(ev){ applyPointer(ev); }
+      function up(){
+        svg.removeEventListener('pointermove', move); svg.removeEventListener('pointerup', up); svg.removeEventListener('pointercancel', up);
+        moveDlg.busy = false;
+        commit();
+      }
+      svg.addEventListener('pointermove', move);
+      svg.addEventListener('pointerup', up);
+      svg.addEventListener('pointercancel', up);
     });
-    svg.addEventListener('pointermove', function(e){ if(dragging) applyPointer(e); });
-    function endDrag(){ if(!dragging) return; dragging = false; commit(); }
-    svg.addEventListener('pointerup', endDrag);
-    svg.addEventListener('pointercancel', endDrag);
-    svg.addEventListener('focus', redraw);
-    svg.addEventListener('blur', redraw);
     svg.addEventListener('keydown', function(e){
       if(e.key === 'ArrowLeft' || e.key === 'ArrowRight'){
         e.preventDefault();
-        focusIdx = Math.max(0, Math.min(n - 1, focusIdx + (e.key === 'ArrowLeft' ? -1 : 1)));
-        redraw();
-      }else if(e.key === 'ArrowUp' || e.key === 'ArrowDown'){
+        focusIdx = moveDlg.point = Math.max(0, Math.min(n - 1, focusIdx + (e.key === 'ArrowLeft' ? -1 : 1)));
+        draw();
+      }else if((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !locked){
         e.preventDefault();
         var c = shown().slice(), delta = (e.shiftKey ? 0.2 : 0.05) * (e.key === 'ArrowUp' ? 1 : -1);
         c[focusIdx] = Math.max(0, Math.min(1, Math.round((c[focusIdx] + delta) * 100) / 100));
@@ -989,33 +935,114 @@
       }
     });
 
-    // Right of the button if the filmstrip column leaves room (desktop), otherwise above it (the
-    // phone's horizontal filmstrip sits at the bottom) — clamped into the viewport either way.
-    var rect = anchorEl.getBoundingClientRect(), popRect = pop.getBoundingClientRect();
-    var left, top;
-    if(rect.right + 12 + popRect.width <= window.innerWidth - 8){
-      left = rect.right + 12;
-      top = rect.top + rect.height / 2 - popRect.height / 2;
-    }else{
-      left = rect.left + rect.width / 2 - popRect.width / 2;
-      top = rect.top - popRect.height - 12;
+    // The Zwischenpositionen as boxes on the ruler: dragged (or ←/→) onto another bar line of this move —
+    // not onto another one (betweenFits, js/marker.js); without bars anywhere between their neighbours.
+    // A click chooses the leg out of it.
+    var tip = el('span', 'move-tip', ruler);
+    tip.hidden = true;
+    function zpPlace(bIdx, x){ // the place nearest x: {t, share, label} or null
+      if(bars.length){
+        var best = null, times = syncTimes();
+        bars.forEach(function(b, j){
+          if(!j || !(b.t < span[1])) return;
+          var d = Math.abs(barX(b.t) - x);
+          if(best && d >= best.d) return;
+          if(betweenFits({f: fIdx, b: bIdx}, b.t, times)) best = {d: d, t: b.t, share: (b.t - span[0]) / len, label: 'nach Takt ' + bars[j - 1].n};
+        });
+        return best;
+      }
+      var lo = shares[bIdx], hi = shares[bIdx + 2], s = Math.round(Math.min(hi - 0.01, Math.max(lo + 0.01, x / W)) * 200) / 200;
+      return s > lo && s < hi ? {share: s, label: Math.round(s * 100) + ' %'} : null;
     }
-    pop.style.left = Math.max(8, Math.min(left, window.innerWidth - popRect.width - 8)) + 'px';
-    pop.style.top = Math.max(8, Math.min(top, window.innerHeight - popRect.height - 8)) + 'px';
+    function zpApply(bIdx, to){
+      if(Math.abs(to.share - shares[bIdx + 1]) < 1e-4) return;
+      if(to.t !== undefined){ moveBetweenTo(fIdx, bIdx, to.t); return; } // js/marker.js — saves, poses it, redraws
+      (f.betweens || []).forEach(function(x, k){ if(k !== bIdx && sanitizeBetweenAt(x.at) === null) x.at = sanitizeBetweenAt(shares[k + 1]); }); // the spread ones keep their place
+      setBetweenAt(fIdx, bIdx, to.share);
+    }
+    (f.betweens || []).forEach(function(bw, bIdx){
+      var box = el('button', 'move-zp', ruler, String(bIdx + 1)), x = X(shares[bIdx + 1]);
+      var here = bars.length ? barLineLabel(span[0] + shares[bIdx + 1] * len) : '', m = /T\. (\d*)\|(\d*)/.exec(here);
+      box.type = 'button';
+      box.style.left = x + 'px';
+      box.style.top = (BASE + STRIP / 2) + 'px'; // centred on the bar strip (css translate)
+      box.disabled = locked;
+      box.setAttribute('data-focus', 'zp' + bw.id);
+      box.setAttribute('aria-label', 'Zwischenposition ' + (bIdx + 1) + (bw.name ? ' „' + bw.name + '“' : '') + ', ' + (m ? (m[1] ? 'nach Takt ' + m[1] : 'vor Takt ' + m[2]) : Math.round(shares[bIdx + 1] * 100) + ' % des Wegs') + ' — ziehen oder Pfeiltasten links/rechts verschieben sie');
+      box.addEventListener('pointerdown', function(e){
+        if(e.button !== 0) return;
+        e.preventDefault();
+        box.focus({preventScroll: true});
+        box.setPointerCapture(e.pointerId);
+        var x0 = e.clientX, moved = false, to = null;
+        moveDlg.busy = true;
+        function move(ev){
+          if(!moved && Math.abs(ev.clientX - x0) < 3) return;
+          moved = true;
+          var p = zpPlace(bIdx, ev.clientX - svg.getBoundingClientRect().left);
+          if(!p) return;
+          to = p;
+          box.classList.add('lift');
+          box.style.left = tip.style.left = X(p.share) + 'px';
+          tip.textContent = p.label;
+          tip.hidden = false;
+        }
+        function up(ev){
+          box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', up); box.removeEventListener('pointercancel', up);
+          moveDlg.busy = false;
+          if(!moved){ if(ev.type === 'pointerup'){ moveDlg.leg = bIdx + 1; refreshMoveDialog(); } return; }
+          if(ev.type === 'pointerup' && to) zpApply(bIdx, to);
+          refreshMoveDialog(); // also when nothing changed: back to its place
+        }
+        box.addEventListener('pointermove', move);
+        box.addEventListener('pointerup', up);
+        box.addEventListener('pointercancel', up);
+      });
+      box.addEventListener('keydown', function(e){
+        if(e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        var dir = e.key === 'ArrowLeft' ? -1 : 1, to = null;
+        if(bars.length){ // the next free bar line that way
+          var cur = span[0] + shares[bIdx + 1] * len, times = syncTimes();
+          var lines = bars.filter(function(b, j){ return j && b.t < span[1] && (dir > 0 ? b.t > cur + 1e-3 : b.t < cur - 1e-3); }).map(function(b){ return b.t; });
+          if(dir < 0) lines.reverse();
+          var t = lines.find(function(u){ return betweenFits({f: fIdx, b: bIdx}, u, times); });
+          if(t !== undefined) to = {t: t, share: (t - span[0]) / len};
+        }else to = zpPlace(bIdx, (shares[bIdx + 1] + dir * 0.02) * W);
+        if(to) zpApply(bIdx, to);
+      });
+    });
+    var ends = el('div', 'move-ends');
+    el('span', null, ends, f.name);
+    el('span', null, ends, next.name);
 
-    speedPopover = {
-      el: pop, fid: fid,
-      onOutside: function(e){
-        if(pop.contains(e.target)) return;
-        var b = e.target.closest && e.target.closest('.film-between-speed');
-        if(b && b.dataset.fid === fid) return; // its own click handler toggles it closed
-        closeSpeedCurvePopover();
-      },
-      onKey: function(e){ if(e.key === 'Escape') closeSpeedCurvePopover(); }
-    };
-    document.addEventListener('pointerdown', speedPopover.onOutside, true);
-    document.addEventListener('keydown', speedPopover.onKey);
-    redraw();
+    var presets = el('div', 'move-presets');
+    presets.setAttribute('role', 'group');
+    presets.setAttribute('aria-label', 'Vorlage für dieses Wegstück');
+    var presetBtns = SPEED_PRESETS.map(function(pr, i){
+      var b = el('button', 'move-preset', presets), p = curvePath(pr.curve || STANDARD_SPEED_CURVE, 2, 34, 14, 10);
+      b.type = 'button';
+      b.disabled = locked;
+      b.setAttribute('data-focus', 'preset' + i);
+      b.innerHTML = '<svg width="38" height="16" viewBox="0 0 38 16" aria-hidden="true" focusable="false"><path class="mini-area" d="' + p.area + '"/><path class="mini-line" d="' + p.line + '"/></svg>';
+      el('span', null, b, pr.label);
+      if(pr.curve) b.classList.add('custom');
+      b.addEventListener('click', function(){ commit(pr.curve ? pr.curve.slice() : null); });
+      return b;
+    });
+    function syncPresets(){
+      var s = legStop(), custom = !!sanitizeSpeedCurve(s && s.speedCurve), c = shown();
+      presetBtns.forEach(function(b, i){
+        var pc = SPEED_PRESETS[i].curve;
+        b.setAttribute('aria-pressed', String(custom ? !!pc && pc.every(function(v, k){ return Math.abs(v - c[k]) < 0.005; }) : !pc));
+      });
+    }
+    syncPresets();
+    el('p', 'move-hint', null, locked ? 'Jemand anderes bearbeitet gerade dieses Bild – du kannst zusehen.' : 'Oben schnell, unten langsam: Die Punkte der Kurve lassen sich ziehen. Die Form zählt, nicht die Höhe – die Kurve wird auf Strecke und Dauer des Wegstücks skaliert.');
+
+    el('h3', null, null, 'Drehungen');
+    var turns = el('div', 'move-turns');
+    if(!fillTurnOverview(turns, fIdx)) el('p', 'move-hint', turns, 'Keine. Wähle auf der Bühne ein Paar oder eine Person und setze unten „Paardrehung“, „Eigendrehung“ oder „Kreisbahn“ – sie gilt bis zur nächsten Station.');
   }
 
   // What playback shows `t` (share of the move's time) into the move out of Bild fIdx, split
@@ -1339,7 +1366,6 @@
     state.formations.forEach(function(f, idx){
       var card = document.createElement('div');
       card.className = 'film-card' + (idx === state.activeIndex && !editingBetween ? ' active' : ''); // while posing a Zwischenposition only its chip is marked (#2078)
-      card.draggable = true;
       card.dataset.id = f.id;
 
       // Setting a Bild's own category text marks it as the START of a new named section (e.g.
@@ -1378,17 +1404,9 @@
       markEl.className = 'film-mark'; // its place in the song, filled by updateFilmMarks()
       categoryWrap.appendChild(markEl);
 
-      var removeEl = document.createElement('button');
-      removeEl.className = 'film-remove';
-      removeEl.type = 'button';
-      removeEl.appendChild(svgIcon('x', 12, 2.5));
-      removeEl.setAttribute('aria-label', 'Bild "' + f.name + '" löschen');
-      armDeleteButton(removeEl, function(){ deleteFormation(f.id); });
-
       var preview = document.createElement('div');
       preview.className = 'film-preview';
       preview.style.aspectRatio = stageAspect();
-      preview.appendChild(removeEl);
       state.dancers.forEach(function(d){
         [d.id, followKey(d.id)].forEach(function(k){
           var pos = f.pos[k];
@@ -1413,42 +1431,26 @@
       nameInput.addEventListener('input', function(){ f.name = nameInput.value; autosizeFnameInput(nameInput); saveState(); if(idx===state.activeIndex) activeNameEl.textContent = f.name; });
       nameInput.addEventListener('blur', function(){ if(!nameInput.value.trim()){ nameInput.value = f.name = 'Bild ' + (idx+1); autosizeFnameInput(nameInput); saveState(); } });
 
+      // On the desktop rail (#2272) the Bild is a numbered dot on its bar line, what is dragged (railPress);
+      // everything else to do with it sits in its „…“ menu.
+      var dot = document.createElement('span');
+      dot.className = 'film-rail-dot';
+      dot.textContent = idx + 1;
+      dot.title = 'Ziehen setzt den Zeitpunkt im Lied';
+      var more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'film-more';
+      more.setAttribute('aria-label', 'Bild „' + f.name + '“: Menü');
+      more.setAttribute('aria-haspopup', 'menu');
+      more.setAttribute('aria-expanded', 'false');
+      more.appendChild(svgIcon('more', 16));
+      more.addEventListener('click', function(){ openBildMenu(more, idx); });
+
       card.appendChild(categoryWrap);
+      card.appendChild(dot);
       card.appendChild(preview);
       card.appendChild(nameInput);
-
-      card.addEventListener('dragstart', function(e){
-        dragSourceId = f.id;
-        card.classList.add('dragging');
-        if(e.dataTransfer){
-          e.dataTransfer.effectAllowed = 'move';
-          try{ e.dataTransfer.setData('text/plain', f.id); }catch(err){}
-        }
-      });
-      card.addEventListener('dragend', function(){
-        card.classList.remove('dragging');
-        dragSourceId = null;
-        showFilmBarDrop(null);
-        var d = filmBarDropped, c = cardDrop, s = scrubDropped;
-        filmBarDropped = scrubDropped = null;
-        showCardDrop(null);
-        showScrubDrop(null);
-        if(s && s.idx !== undefined) moveBildTo(s.idx, s.t); // js/marker.js — onto the dock's timeline
-        else if(d) setBildMark(d.idx, d.t); // js/marker.js — re-renders, so the order stays as it was
-        else if(c){ filmTrackEl.insertBefore(card, c.before ? c.card : c.card.nextSibling); commitFilmstripOrder(); }
-      });
-      // While dragging, the other cards stay put and only a line shows where the card will land;
-      // it moves there on release (commitFilmstripOrder reads the DOM order).
-      card.addEventListener('dragover', function(e){
-        e.preventDefault();
-        if(!dragSourceId) return;
-        if(dragSourceId === f.id){ showCardDrop(null); return; }
-        var rect = card.getBoundingClientRect();
-        // The Bilder list runs top-to-bottom on desktop and left-to-right on phones.
-        var vertical = getComputedStyle(filmTrackEl).flexDirection === 'column';
-        showCardDrop(card, vertical ? (e.clientY - rect.top) < rect.height / 2 : (e.clientX - rect.left) < rect.width / 2);
-      });
-      card.addEventListener('drop', function(e){ e.preventDefault(); });
+      card.appendChild(more);
 
       // Before the card, so each card keeps its move right after it; with bars only where a move has none.
       if(pendingBild && (!filmPickBars || idx && !barsBetween(spans[idx][0], spans[idx][1]).length)) filmTrackEl.appendChild(buildBildSlot(idx, slotDef)); // js/beats.js
@@ -1466,8 +1468,7 @@
     var addCard = document.createElement('button');
     addCard.className = 'film-add';
     addCard.type = 'button';
-    addCard.appendChild(svgIcon('plus', 18));
-    addCard.setAttribute('aria-label', 'Neues Bild hinzufügen');
+    setIconLabel(addCard, 'plus', 14, 'Neues Bild');
     addCard.setAttribute('aria-haspopup', 'dialog');
     addCard.addEventListener('click', openAddBildModal);
 
@@ -1487,7 +1488,29 @@
     if(typeof updateMarkerWarnings === 'function') updateMarkerWarnings();
     if(typeof updateBildLocks === 'function') updateBildLocks(true); // lock badges of shared Bilder (js/share.js)
     updateClashBadges(); // too-close warnings per move (js/stage.js) — now, cached, so rows don't grow after the scroll is restored (#2084)
+    renderSectionHeads(); // before the scroll is restored: they take room
     filmTrackEl.scrollTop = keepTop; filmTrackEl.scrollLeft = keepLeft;
+    refreshMoveDialog(); // an undo or a remote change while the Übergang is open
+  }
+
+  // A heading per Abschnitt above its first Bild (a Bild with an Abschnitt starts one, renumberFilmCategories):
+  // its number and name and how many bars it has (shown on the phone); sticky, so it names the dance while
+  // its bars pass. The card itself carries the Abschnitt for screen readers.
+  function renderSectionHeads(){
+    Array.prototype.forEach.call(filmTrackEl.querySelectorAll('.ablauf-sec'), function(h){ h.remove(); });
+    var heads = [];
+    Array.prototype.forEach.call(filmTrackEl.children, function(el){
+      if(el.classList.contains('film-card') && el.querySelector('.film-category.has-category')) heads.push({card: el, bars: 0});
+      else if(heads.length && el.classList.contains('film-connector')) heads[heads.length - 1].bars += el.querySelectorAll('.film-bar').length; // not the bars after the last Bild
+    });
+    heads.forEach(function(x){
+      var h = document.createElement('div'), num = x.card.querySelector('.film-category-num'), name = x.card.querySelector('.film-category-input');
+      h.className = 'ablauf-sec';
+      h.setAttribute('aria-hidden', 'true');
+      h.textContent = ((num && !num.hidden ? num.textContent.trim() + ' ' : '') + name.value.trim()).trim();
+      if(x.bars) h.appendChild(document.createElement('span')).textContent = x.bars + (x.bars === 1 ? ' Takt' : ' Takte');
+      filmTrackEl.insertBefore(h, x.card);
+    });
   }
 
   // Each Bild's mark beside its name: the bar line („T. 8|9“) or else the time; nothing without a mark.
@@ -1501,10 +1524,13 @@
       if(b && ph && ph.textContent !== (b.p || '')) ph.textContent = b.p || '';
     });
     Array.prototype.forEach.call(filmTrackEl.querySelectorAll('.film-card'), function(card, i){
-      var f = state.formations[i], t = f ? formationTime(f) : null, el = card.querySelector('.film-mark');
-      if(el) el.textContent = t === null ? '' : barLineLabel(t) || formatTime(t); // js/beats.js, js/marker.js
+      var f = state.formations[i], t = f ? formationTime(f) : null, el = card.querySelector('.film-mark'), bar = t === null ? '' : barLineLabel(t); // js/beats.js
+      if(!el) return;
+      el.textContent = bar ? bar.slice(3) : t === null ? '' : formatTime(t); // js/marker.js; the rail's column has no room for „T. “ (#2272), css adds it elsewhere
+      el.classList.toggle('bar', !!bar);
     });
     renumberFilmCategories(); // with music a moved mark or section can move an Abschnitt (#2274)
+    renderSectionHeads();
   }
 
   // Recomputes each section-start badge's running number without touching the
@@ -1683,85 +1709,144 @@
     resetLayoutGhost();
   }
 
-  // A Bild card dragged onto the bars in the list moves its mark onto that bar line: the upper half
-  // of a bar means its start, the lower half its end — wherever it stays between the marked Bilder
-  // around it (js/marker.js). Over the other cards it still reorders.
-  var filmBarDropped = null;
-  var cardDrop = null; // where a dragged card lands on release: {card, before}
-  function showCardDrop(card, before){
-    if(cardDrop) cardDrop.card.classList.remove('drop-before', 'drop-after');
-    cardDrop = card ? {card: card, before: before} : null;
-    if(card) card.classList.add(before ? 'drop-before' : 'drop-after');
-  }
-  // A Zwischenposition the same (#2265), into whichever move that bar line falls in (moveBetweenTo).
-  function filmBarDropAt(e){
-    var row = (dragSourceId || betweenDragSrc) && e.target.closest && e.target.closest('.film-bar');
-    if(!row) return null;
-    var r = row.getBoundingClientRect(), after = e.clientY - r.top > r.height / 2, t = +(after ? row.dataset.end : row.dataset.t);
-    if(betweenDragSrc) return isFinite(t) && betweenFits(betweenDragSrc, t, syncTimes()) ? {row: row, after: after, f: betweenDragSrc.f, b: betweenDragSrc.b, t: t} : null; // js/marker.js
-    var idx = state.formations.findIndex(function(f){ return f.id === dragSourceId; });
-    return idx >= 0 && isFinite(t) && bildMarkMovable(idx) && bildMarkFits(idx, t) ? {row: row, after: after, idx: idx, t: t} : null;
-  }
-  function showFilmBarDrop(d){
-    var old = filmTrackEl.querySelector('.film-bar.drop-before, .film-bar.drop-after');
-    if(old) old.classList.remove('drop-before', 'drop-after');
-    if(d) d.row.classList.add(d.after ? 'drop-after' : 'drop-before');
-  }
-  filmTrackEl.addEventListener('dragover', function(e){
-    var d = filmBarDropAt(e);
-    showFilmBarDrop(d);
-    if(d){ e.preventDefault(); showCardDrop(null); }
+  /* ---------- dragging along the rail (#2272) ----------
+     A Bild (its dot, with the mouse its whole row) or a Zwischenposition (its diamond, with the mouse its
+     row) is dragged along the list onto a bar line: the upper half of a bar means its start, the lower
+     half its end; a blue line with „nach Takt 6“ shows where. A Bild stays between the marked Bilder
+     around it (bildMarkFits, js/marker.js); a Zwischenposition may go into another move, not onto another
+     one (betweenFits, #2265). Without any bars a Bild is dragged onto another Bild's row to reorder, a
+     Zwischenposition between others or into another move. Dropped on the dock's timeline either lands at
+     that spot in the song (moveBildTo, moveBetweenTo). Folded bars open when held over a moment; near the
+     list's ends it scrolls that way. Pointer events, so touch works too: there only the dot and the
+     diamond grab (they don't scroll the list), everywhere else the finger still scrolls. A press that
+     doesn't move 4px stays a click. One Rückgängig step per drop. */
+  filmTrackEl.addEventListener('pointerdown', function(e){
+    var t = e.target;
+    if(e.button !== 0 || pendingBild || t.closest('input, textarea, summary, .film-more, .film-move-open, .film-between-chip-remove, .film-between-turn, .film-between-clash, .film-bar-add, .film-slot')) return;
+    var row = t.closest('.film-bar-between, .film-card');
+    if(!row || (e.pointerType !== 'mouse' && !t.closest('.film-rail-dot, .film-between-chip'))) return; // touch scrolls the list everywhere else
+    var what = row.classList.contains('film-card') ? {idx: Array.prototype.indexOf.call(filmTrackEl.querySelectorAll('.film-card'), row)} : {f: +row.dataset.f, b: +row.dataset.b};
+    if(!bildMarkMovable(what.f === undefined ? what.idx : what.f)) return; // js/marker.js
+    what.row = row;
+    railPress(e, what);
   });
-  filmTrackEl.addEventListener('dragleave', function(e){ if(!filmTrackEl.contains(e.relatedTarget)){ showCardDrop(null); dragScroll = 0; } });
-  // While a card or Zwischenposition is dragged: folded bars open when it is held over them a moment,
-  // and near the list's ends the list scrolls that way, the faster the closer to the edge.
+  function railPress(e, what){
+    var id = e.pointerId, x0 = e.clientX, y0 = e.clientY, on = false, drop = null, ghost = null;
+    function move(ev){
+      if(ev.pointerId !== id) return;
+      if(!on){
+        if(Math.abs(ev.clientX - x0) < 4 && Math.abs(ev.clientY - y0) < 4) return;
+        on = true;
+        closeBildMenu();
+        document.body.classList.add('rail-dragging');
+        what.row.classList.add('dragging');
+        if(window.getSelection) getSelection().removeAllRanges(); // the mouse press began selecting text
+        ghost = document.body.appendChild(document.createElement('div'));
+        ghost.className = 'rail-ghost' + (what.f === undefined ? '' : ' between');
+        var name = what.f === undefined ? state.formations[what.idx].name : state.formations[what.f].betweens[what.b].name || 'Zwischenposition ' + (what.b + 1);
+        ghost.appendChild(document.createElement('i')).textContent = what.f === undefined ? what.idx + 1 : '';
+        ghost.appendChild(document.createElement('span')).textContent = name;
+      }
+      ev.preventDefault();
+      ghost.style.transform = 'translate(' + (ev.clientX + 14) + 'px,' + (ev.clientY - 12) + 'px)';
+      drop = railDropAt(ev.clientX, ev.clientY, what);
+      showRailDrop(drop);
+      railEdges(ev.clientX, ev.clientY);
+    }
+    function end(ev){
+      if(ev.pointerId !== id) return;
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', end);
+      document.removeEventListener('pointercancel', end);
+      if(!on) return;
+      document.body.classList.remove('rail-dragging');
+      what.row.classList.remove('dragging');
+      ghost.remove();
+      showRailDrop(null);
+      dragScroll = 0; dragHover = null;
+      window.addEventListener('click', swallowClick, true); // the release is no click on the row
+      setTimeout(function(){ window.removeEventListener('click', swallowClick, true); }, 0);
+      if(ev.type === 'pointerup' && drop) applyRailDrop(drop, what);
+    }
+    document.addEventListener('pointermove', move, {passive: false});
+    document.addEventListener('pointerup', end);
+    document.addEventListener('pointercancel', end);
+  }
+  function swallowClick(e){ e.stopPropagation(); e.preventDefault(); }
+  // Where a drag at (x, y) lands: {dock}, {row, after, t} (a bar line), {card, before} or {f, b, el, before} (without bars), or null.
+  function railDropAt(x, y, what){
+    var sr = playScrubEl.getBoundingClientRect(); // js/state.js
+    if(sr.width && x >= sr.left && x <= sr.right && y >= sr.top && y <= sr.bottom){ var d = scrubDropAt(x, what); return d && {dock: d}; }
+    var hit = document.elementFromPoint(x, y);
+    if(!hit || !filmTrackEl.contains(hit)) return null;
+    var row = hit.closest('.film-bar');
+    if(row){
+      var r = row.getBoundingClientRect(), after = y - r.top > r.height / 2, t = +(after ? row.dataset.end : row.dataset.t);
+      if(!isFinite(t)) return null;
+      return (what.f === undefined ? bildMarkFits(what.idx, t) : betweenFits(what, t, syncTimes())) ? {row: row, after: after, t: t} : null; // js/marker.js
+    }
+    if(filmTrackEl.querySelector('.film-bar')) return null; // with bars only bar lines are places
+    if(what.f === undefined){
+      var card = hit.closest('.film-card');
+      if(!card || card === what.row) return null;
+      var cr = card.getBoundingClientRect();
+      return {card: card, before: y - cr.top < cr.height / 2};
+    }
+    var zp = hit.closest('.film-bar-between'), conn = hit.closest('.film-connector');
+    if(zp && zp !== what.row){
+      var zr = zp.getBoundingClientRect(), before = y - zr.top < zr.height / 2;
+      return {f: +zp.dataset.f, b: +zp.dataset.b + (before ? 0 : 1), el: zp, before: before};
+    }
+    return conn && !conn.querySelector('.film-bar-between') ? {f: +conn.dataset.f, b: 0, el: conn, before: false} : null;
+  }
+  var railDropEl = null, railDropOn = null;
+  function showRailDrop(d){
+    if(railDropOn) railDropOn.classList.remove('drop-before', 'drop-after');
+    railDropOn = null;
+    showScrubDrop(d && d.dock ? d.dock : null);
+    if(!d || !d.row){
+      if(railDropEl) railDropEl.hidden = true;
+      if(d && (d.card || d.el)){ railDropOn = d.card || d.el; railDropOn.classList.add(d.before ? 'drop-before' : 'drop-after'); }
+      return;
+    }
+    // A line across the list on that bar line, with where it is („nach Takt 6“)
+    if(!railDropEl || !railDropEl.isConnected){ railDropEl = filmTrackEl.appendChild(document.createElement('div')); railDropEl.className = 'rail-drop'; railDropEl.appendChild(document.createElement('span')); }
+    var r = d.row.getBoundingClientRect(), m = /T\. (\d*)\|(\d*)/.exec(barLineLabel(d.t)); // js/beats.js
+    railDropEl.hidden = false;
+    railDropEl.style.top = (r.top - filmTrackEl.getBoundingClientRect().top + filmTrackEl.scrollTop + (d.after ? r.height : 0)) + 'px';
+    railDropEl.firstChild.textContent = m ? (m[1] ? 'nach Takt ' + m[1] : 'vor Takt ' + m[2]) : formatTime(d.t, 2);
+  }
+  function applyRailDrop(d, what){
+    if(d.dock){ if(d.dock.f !== undefined) moveBetweenTo(d.dock.f, d.dock.b, d.dock.t); else moveBildTo(d.dock.idx, d.dock.t); return; } // js/marker.js
+    if(d.row){ if(what.f === undefined) setBildMark(what.idx, d.t); else moveBetweenTo(what.f, what.b, d.t); return; } // js/marker.js — re-render
+    if(d.card){ filmTrackEl.insertBefore(what.row, d.before ? d.card : d.card.nextSibling); commitFilmstripOrder(); return; }
+    moveBetween(what.f, what.b, d.f, d.f === what.f && d.b > what.b ? d.b - 1 : d.b); // the index it ends up with
+  }
+  // While dragging: folded bars open when the pointer stays over them a moment, and near the list's
+  // ends the list scrolls that way, the faster the closer to the edge.
   var dragHover = null, dragHoverAt = 0, dragScroll = 0, dragScrollRaf = 0;
   function dragScrollStep(){
     if(!dragScroll){ dragScrollRaf = 0; return; }
-    if(getComputedStyle(filmTrackEl).flexDirection === 'column') filmTrackEl.scrollTop += dragScroll;
-    else filmTrackEl.scrollLeft += dragScroll;
+    filmTrackEl.scrollTop += dragScroll;
     dragScrollRaf = requestAnimationFrame(dragScrollStep);
   }
-  filmTrackEl.addEventListener('dragover', function(e){
-    if(!dragSourceId && !betweenDragSrc && !betweenDragEl) return;
-    var fold = e.target.closest && e.target.closest('details:not([open])');
+  function railEdges(x, y){
+    var hit = document.elementFromPoint(x, y), fold = hit && filmTrackEl.contains(hit) ? hit.closest('details:not([open])') : null;
     if(fold !== dragHover){ dragHover = fold; dragHoverAt = Date.now(); }
     else if(fold && Date.now() - dragHoverAt > 350) fold.open = true;
-    var r = filmTrackEl.getBoundingClientRect(), vertical = getComputedStyle(filmTrackEl).flexDirection === 'column';
-    var p = vertical ? e.clientY : e.clientX, lo = vertical ? r.top : r.left, hi = vertical ? r.bottom : r.right, zone = 48;
-    dragScroll = p < lo + zone ? -Math.ceil((lo + zone - p) / 4) : p > hi - zone ? Math.ceil((p - hi + zone) / 4) : 0;
+    var r = filmTrackEl.getBoundingClientRect(), zone = 48;
+    dragScroll = x < r.left || x > r.right ? 0 : y < r.top + zone ? -Math.ceil((r.top + zone - y) / 4) : y > r.bottom - zone && y < r.bottom + zone ? Math.ceil((y - r.bottom + zone) / 4) : 0;
     if(dragScroll && !dragScrollRaf) dragScrollRaf = requestAnimationFrame(dragScrollStep);
-  });
-  function stopDragScroll(){ dragScroll = 0; dragHover = null; }
-  document.addEventListener('dragend', stopDragScroll);
-  document.addEventListener('drop', stopDragScroll);
-  // A card dragged onto the dock's timeline lands at that spot in the song and in the order there
-  // (moveBildTo, js/marker.js); a ghost number shows where, on the bar line or beat nearest the pointer.
-  // Zwischenpositionen too: one lands in whichever move that spot falls in (moveBetweenTo).
-  var scrubGhost = null, scrubDropped = null, betweenDragSrc = null; // playScrubEl: js/state.js
-  function startBetweenDrag(e, fIdx, bIdx){
-    betweenDragSrc = {f: fIdx, b: bIdx};
-    if(e.dataTransfer){
-      e.dataTransfer.effectAllowed = 'move';
-      try{ e.dataTransfer.setData('text/plain', 'bw'); }catch(err){}
-    }
   }
-  // true when the chip was dropped onto the dock's timeline or a bar line in the list (and moved there)
-  function endBetweenDrag(){
-    var s = scrubDropped || filmBarDropped;
-    betweenDragSrc = scrubDropped = filmBarDropped = null;
-    showScrubDrop(null);
-    showFilmBarDrop(null);
-    if(s) moveBetweenTo(s.f, s.b, s.t); // js/marker.js
-    return !!s;
-  }
-  function scrubDropAt(e){
+  // A Bild or Zwischenposition dragged onto the dock's timeline lands at that spot in the song and in
+  // the order there (moveBildTo, moveBetweenTo, js/marker.js); a ghost number shows where, on the bar line
+  // or beat nearest the pointer. playScrubEl: js/state.js
+  var scrubGhost = null;
+  function scrubDropAt(x, what){
     if(!isSyncActive() || !songDurationSec()) return null;
-    var r = scrubTicksEl.getBoundingClientRect(), t = bildSnap(dockTimeAt((e.clientX - r.left) / r.width));
-    if(betweenDragSrc) return betweenFits(betweenDragSrc, t, syncTimes()) ? {f: betweenDragSrc.f, b: betweenDragSrc.b, t: t} : null; // js/marker.js
-    var idx = dragSourceId ? state.formations.findIndex(function(f){ return f.id === dragSourceId; }) : -1;
-    if(idx < 0 || !bildMarkMovable(idx)) return null;
-    return bildMarkFree(idx, t, syncTimes()) ? {idx: idx, t: t} : null;
+    var r = scrubTicksEl.getBoundingClientRect(), t = bildSnap(dockTimeAt((x - r.left) / r.width));
+    if(what.f !== undefined) return betweenFits(what, t, syncTimes()) ? {f: what.f, b: what.b, t: t} : null; // js/marker.js
+    return bildMarkFree(what.idx, t, syncTimes()) ? {idx: what.idx, t: t} : null;
   }
   function showScrubDrop(d){
     if(!d){ if(scrubGhost) scrubGhost.remove(); scrubGhost = null; return; }
@@ -1771,25 +1856,76 @@
     scrubGhost.style.left = dockPct(d.t) + '%';
     scrubGhost.textContent = (between ? between.name || 'Zwischenposition ' + (d.b + 1) : d.idx + 1) + ' · ' + (barLineLabel(d.t) || formatTime(d.t, 2));
   }
-  playScrubEl.addEventListener('dragover', function(e){
-    var d = scrubDropAt(e);
-    showScrubDrop(d);
-    if(d){ e.preventDefault(); showCardDrop(null); }
-  });
-  playScrubEl.addEventListener('dragleave', function(e){ if(!playScrubEl.contains(e.relatedTarget)) showScrubDrop(null); });
-  playScrubEl.addEventListener('drop', function(e){
-    var d = scrubDropAt(e);
-    showScrubDrop(null);
-    if(d){ e.preventDefault(); scrubDropped = d; }
-  });
-  filmTrackEl.addEventListener('drop', function(e){
-    var d = filmBarDropAt(e);
-    if(d){ e.preventDefault(); filmBarDropped = d; }
-  });
 
-  // Reconciles state.formations to match whatever order the drag-hover live-preview (see the
-  // dragover handler in renderFilmstrip) already put the DOM cards in, then does one clean
-  // re-render to normalize index badges/listeners. Called once on dragend, never mid-drag.
+  /* ---------- the „…“ menu of a Bild row (#2272): what to do with one Bild, in one place ---------- */
+  var bildMenuEl = null;
+  function closeBildMenu(focusBack){
+    if(!bildMenuEl) return;
+    var btn = bildMenuEl.btn;
+    bildMenuEl.remove();
+    bildMenuEl = null;
+    document.removeEventListener('pointerdown', onBildMenuOutside, true);
+    btn.setAttribute('aria-expanded', 'false');
+    if(focusBack && btn.isConnected) btn.focus();
+  }
+  function onBildMenuOutside(e){ if(!bildMenuEl.contains(e.target) && !bildMenuEl.btn.contains(e.target)) closeBildMenu(); }
+  function openBildMenu(btn, idx){
+    var again = bildMenuEl && bildMenuEl.btn === btn;
+    closeBildMenu();
+    if(again) return; // its button toggles it
+    var f = state.formations[idx], next = state.formations[idx + 1];
+    var locked = typeof bildLockHolder === 'function' && !!bildLockHolder(f.id); // js/share.js (#2076)
+    var menu = document.createElement('div');
+    menu.className = 'film-menu';
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', 'Bild „' + f.name + '“');
+    function item(icon, label, run, cls){
+      var b = menu.appendChild(document.createElement('button'));
+      b.type = 'button';
+      b.setAttribute('role', 'menuitem');
+      if(cls) b.className = cls;
+      setIconLabel(b, icon, 14, label);
+      b.addEventListener('click', function(){ closeBildMenu(); run(); });
+    }
+    function card(){ return filmTrackEl.querySelector('.film-card[data-id="' + f.id + '"]'); }
+    if(!locked) item('pen', 'Umbenennen', function(){ var ta = card() && card().querySelector('textarea.fname'); if(ta){ ta.focus(); ta.select(); } });
+    if(!locked && !state.music) item('flag', f.category ? 'Abschnitt umbenennen' : 'Abschnitt ab hier', function(){ // with music the Musik page names them (#2274)
+      var c = card(), inp = c && c.querySelector('.film-category-input');
+      if(!inp) return;
+      c.classList.add('cat-edit'); // the field shows on the desktop rail only while typed in
+      inp.addEventListener('blur', function(){ c.classList.remove('cat-edit'); }, {once: true});
+      inp.focus();
+    });
+    if(next){
+      item('plus', 'Zwischenposition einfügen', function(){ addBetween(idx); });
+      item('speed', 'Übergang: Tempo und Drehungen', function(){ openMoveDialog(idx, 0); });
+    }
+    item('copy', 'Duplizieren', function(){ selectFormation(idx); addFormation(); }); // the copy then waits for its place
+    if(!locked && state.formations.length > 1 && !(typeof shareLacks === 'function' && shareLacks('delete'))){ // #2104
+      menu.appendChild(document.createElement('hr'));
+      item('trash', 'Bild löschen', function(){ confirmDelete('Bild „' + f.name + '“ löschen?', function(){ deleteFormation(f.id); }); }, 'danger');
+    }
+    menu.btn = btn;
+    document.body.appendChild(menu);
+    bildMenuEl = menu;
+    btn.setAttribute('aria-expanded', 'true');
+    var r = btn.getBoundingClientRect(), m = menu.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(r.right - m.width, window.innerWidth - m.width - 8)) + 'px';
+    menu.style.top = (r.bottom + 4 + m.height <= window.innerHeight - 8 ? r.bottom + 4 : Math.max(8, r.top - m.height - 4)) + 'px';
+    var items = menu.querySelectorAll('[role="menuitem"]');
+    items[0].focus();
+    menu.addEventListener('keydown', function(e){
+      var i = Array.prototype.indexOf.call(items, document.activeElement);
+      var to = {ArrowDown: (i + 1) % items.length, ArrowUp: (i - 1 + items.length) % items.length, Home: 0, End: items.length - 1}[e.key];
+      if(to !== undefined){ e.preventDefault(); items[to].focus(); }
+      else if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); closeBildMenu(true); }
+      else if(e.key === 'Tab') closeBildMenu();
+    });
+    document.addEventListener('pointerdown', onBildMenuOutside, true);
+  }
+
+  // Reconciles state.formations to the order of the DOM cards (a dragged card was just put in its new
+  // place, applyRailDrop), then does one clean re-render to normalize index badges/listeners.
   function commitFilmstripOrder(){
     editingBetween = null; // reordering changes what every fIdx even refers to
     var ids = Array.prototype.map.call(filmTrackEl.querySelectorAll('.film-card'), function(el){ return el.dataset.id; });
