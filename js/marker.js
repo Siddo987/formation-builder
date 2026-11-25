@@ -121,6 +121,7 @@
       if(!pinned) break;
     }
     selectFormation(pos); // js/formations.js — saves, and list and stage show it there
+    revealFilmCard(pos); // js/formations.js — its new place in the list
     updateSyncBadge();
     if(!markerBackdrop.hidden){ renderMarkerList(); renderMarkerTimeline(); updateMarkerWarnings(); }
   }
@@ -177,11 +178,11 @@
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
   }
-  // A Bild's number on the dock's timeline (js/playback.js): a click jumps onto the Bild; with the
-  // song in sync, dragging moves its mark.
+  // A Bild's number on the dock's timeline (js/playback.js): a click jumps onto the Bild, in the Bilder
+  // list too (#2264); with the song in sync, dragging moves its mark.
   function pressScrubTick(e, tick){
     var idx = +tick.dataset.idx, dur = songDur();
-    function select(){ selectFormation(idx); }
+    function select(){ selectFormation(idx); revealFilmCard(idx); } // js/formations.js
     if(!isSyncActive() || !dur){ select(); return; }
     dragBildMark(e, tick, idx, function(x){
       var r = scrubTicksEl.getBoundingClientRect();
