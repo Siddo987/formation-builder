@@ -498,7 +498,8 @@
   }
   beatSnapAllBtn.addEventListener('click', snapAllMarks);
 
-  /* While the Marker dialog or the view plays the song, a short click on every beat — the 1 higher. */
+  /* While the song plays — on any page, the dock has the toggle too (#2267) — a short click on every
+     beat, the 1 higher. */
   var clickCtx = null, clickTimer = null, clickedUntil = 0;
   function clickTick(){
     var now = songAudioEl.currentTime, until = now + 0.12, rate = songAudioEl.playbackRate || 1, starts = music().starts;
@@ -513,7 +514,7 @@
   }
   // Starts or stops the clicks to match the toggle, the beats and playback — also mid-song.
   function syncBeatClicks(){
-    var run = beatClickOn && !!state.beats && (!markerBackdrop.hidden || !mtBackdrop.hidden) && !songAudioEl.paused;
+    var run = beatClickOn && !!state.beats && !songAudioEl.paused;
     if(run === !!clickTimer) return;
     clearInterval(clickTimer);
     clickTimer = null;
