@@ -16,8 +16,8 @@
 # defense in depth (e.g. in case PHP handling is ever misconfigured for that path).
 <IfModule mod_alias.c>
     RedirectMatch 404 ^/api/lib/.*\.php$
-    # The repo lives in the webroot: its history and the design working files stay private.
-    RedirectMatch 404 ^/\.(git|impeccable)(/|$)
+    # The repo lives in the webroot: its history, the design working files and agent worktrees stay private.
+    RedirectMatch 404 ^/\.(git|impeccable|claude)(/|$)
     # Uploads are data, never code: even a file that slipped in with a script ending is not served.
     RedirectMatch 404 ^/api/uploads/.*\.(php\d?|phtml|phar|pht|phps|s?html?|xhtml|cgi|pl|py|sh)$
 </IfModule>
