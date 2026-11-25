@@ -200,45 +200,51 @@
   addBildBackdrop.addEventListener('click', function(e){ if(e.target === addBildBackdrop) closeAddBildModal(); });
   addEmptyBildBtn.addEventListener('click', function(){ closeAddBildModal(); addFormation(); });
 
-  /* ---------- where the new Bild goes (#2259) ----------
+  /* ---------- where the new Bild goes (#2259, #2269) ----------
      The Bild is built as soon as it is chosen in the dialog (from what the stage shows then, so
      scrolling the phone's Ablauf meanwhile doesn't change it), but only goes into the choreo once
-     its place is picked: the Bilder list shows a slot before every Bild and after the last, the one
-     after the current Bild preselected and focused, so Enter takes it. Escape or Abbrechen drop it. */
-  var pendingBild = null; // {f, paused, afterId}
+     its place is picked. With the song in sync the places are the bars in the Bilder list: the new
+     Bild is reached at the start of the bar picked (buildBarSlot); the bar under the playhead is
+     preselected and focused, so Enter takes it. Without bars (no song in sync, no beat grid, or a
+     move without bars) the list shows a slot between the Bilder instead, the one after the current
+     Bild preselected. Escape or Abbrechen drop it. */
+  var pendingBild = null; // {f, paused, afterId, at: the playhead's song time}
   var filmPickEl = document.getElementById('filmPick');
   function pickBildSlot(f, paused){
+    var at = !songAudioEl.paused ? heardSongTime() : pausedAt ? pausedAt.songTime : playbackStartTime(); // the playhead as the playbar shows it (updatePlaybarBar, js/beats.js)
     pausePlayback(); // js/playback.js — the list mustn't roll on under the finger
-    pendingBild = {f: f, paused: paused, afterId: state.formations[paused ? paused.fromIdx : state.activeIndex].id};
+    pendingBild = {f: f, paused: paused, afterId: state.formations[paused ? paused.fromIdx : state.activeIndex].id, at: at};
     renderFilmstrip();
     var def = filmTrackEl.querySelector('.film-slot.is-default');
-    if(def) def.focus();
+    if(def){ def.focus({preventScroll: true}); def.scrollIntoView({block: 'center'}); } // the folded bars have opened (filmPickBars)
   }
   function cancelBildSlot(){
     if(!pendingBild) return;
     pendingBild = null;
     renderFilmstrip();
   }
-  function insertBildAt(slot){
+  // at: the song time of the bar picked (#2269), else undefined (a slot between two Bilder).
+  function insertBildAt(slot, at){
     var p = pendingBild, from = p.paused && state.formations[p.paused.fromIdx];
     pendingBild = null;
-    placeNewBild(p.f, from && from.id === p.afterId ? p.paused : null, slot); // a remote edit may have shifted the Bilder meanwhile
+    placeNewBild(p.f, from && from.id === p.afterId ? p.paused : null, slot, at); // a remote edit may have shifted the Bilder meanwhile
     saveState(); // one step for Rückgängig (js/history.js)
     renderFilmstrip();
+    revealFilmCard(slot); // the bars opened for picking have folded again
     positionMarkers(currentFormation().pos);
     refreshRosterCoords();
     updatePlaybarInfo();
     updatePlayButton();
     resetLayoutGhost();
   }
-  // slot: the index the new Bild gets; def: the preselected one.
-  function buildBildSlot(slot, def){
-    var btn = document.createElement('button'), n = state.formations.length;
+  // A place to pick: a click or Enter takes it, the arrow keys, Home and End go to the other places.
+  function slotButton(text, label, pick){
+    var btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'film-slot' + (slot === def ? ' is-default' : '');
-    btn.appendChild(document.createElement('span')).textContent = 'Hier einfügen';
-    btn.setAttribute('aria-label', 'Neues Bild hier einfügen: ' + (slot < n ? 'vor „' + state.formations[slot].name + '“' : 'am Ende, nach „' + state.formations[n - 1].name + '“'));
-    btn.addEventListener('click', function(){ insertBildAt(slot); });
+    btn.className = 'film-slot';
+    btn.appendChild(document.createElement('span')).textContent = text;
+    btn.setAttribute('aria-label', label);
+    btn.addEventListener('click', pick);
     btn.addEventListener('keydown', function(e){
       var all = filmTrackEl.querySelectorAll('.film-slot'), i = Array.prototype.indexOf.call(all, btn);
       var to = {ArrowUp: i - 1, ArrowDown: i + 1, Home: 0, End: all.length - 1}[e.key];
@@ -246,6 +252,22 @@
       e.preventDefault(); // not also the dancers' arrow keys (js/stage.js)
       if(all[to]) all[to].focus();
     });
+    return btn;
+  }
+  // slot: the index the new Bild gets; def: the preselected one.
+  function buildBildSlot(slot, def){
+    var n = state.formations.length;
+    var btn = slotButton('Hier einfügen', 'Neues Bild hier einfügen: ' + (slot < n ? 'vor „' + state.formations[slot].name + '“' : 'am Ende, nach „' + state.formations[n - 1].name + '“'), function(){ insertBildAt(slot); });
+    if(slot === def) btn.classList.add('is-default');
+    return btn;
+  }
+  // Bar b as the place (#2269): the new Bild is reached at its start, so it splits the move there.
+  function buildBarSlot(b, slot){
+    var prev = state.formations[slot - 1], next = state.formations[slot];
+    var btn = slotButton('Hier einfügen · ' + barLineLabel(b.t), 'Neues Bild zu Beginn von Takt ' + b.n + ' in ' + secTitle(b.sec) + ' einfügen, ' // js/beats.js
+      + (prev && next ? 'zwischen „' + prev.name + '“ und „' + next.name + '“' : next ? 'vor „' + next.name + '“' : 'nach „' + prev.name + '“'), function(){ insertBildAt(slot, b.t); });
+    btn.classList.add('film-bar-slot');
+    btn.dataset.end = b.end; // the playhead's bar is preselected (renderFilmstrip)
     return btn;
   }
   document.getElementById('filmPickCancelBtn').addEventListener('click', cancelBildSlot);
@@ -415,7 +437,7 @@
 
     // The bars of the move with their Figuren (#2183), the Zwischenpositionen between them. The chips
     // with their + stay for phones, where the list doesn't fit (css/app.css).
-    var bars = buildFilmBars(span, idx), head = wrap;
+    var bars = buildFilmBars(span, idx, idx + 1), head = wrap;
     if(bars){
       // Tempo and Drehungen hold per leg: those of the leg out of the Bild head its bars, each
       // Zwischenposition's own sit on its row (buildFilmBars). A bracket spans the move's bars (#2186).
@@ -438,6 +460,7 @@
      figures are what is danced from one Bild to the next. Bars before the first Bild and after the
      last get a block of their own. */
   var filmBarsShown = '';
+  var filmPickBars = false; // a new Bild waits for its place and the bars are the places (#2269)
   // [t0, t1] per stretch of song: 0 before Bild 1, i + 1 after Bild i (the last to the song's end);
   // null without bars or without the Bilder in the song. Needs only the bars and the Bilder's marks,
   // not the song itself: that can take a while to load, and the list is there from the start.
@@ -454,8 +477,9 @@
   // The bars of span with their Figur fields, or null without bars there. In a move (fIdx: the Bild
   // it leaves from) its Zwischenpositionen sit between the bars, where they are reached, and a + on
   // each bar line inside it adds one there. Enter goes to the next bar's field (Shift: back).
+  // slot: the index a new Bild placed in span gets (#2269).
   var filmGapOpen = {}; // folded runs of bars without a Figur, by their first bar's time
-  function buildFilmBars(span, fIdx){
+  function buildFilmBars(span, fIdx, slot){
     var bars = span ? barsBetween(span[0], span[1]) : []; // js/beats.js
     if(!bars.length) return null;
     var list = document.createElement('div');
@@ -503,7 +527,10 @@
       var row = list.appendChild(document.createElement('div'));
       row.className = 'film-bar';
       row.dataset.t = b.t; row.dataset.end = b.end; // the bar lines a dragged Bild card can land on
-      if(f && n && !reached.some(function(t){ return Math.abs(t - b.t) < 0.05; })){
+      var free = !reached.some(function(t){ return Math.abs(t - b.t) < 0.05; }); // no Zwischenposition reached on this bar line
+      // A new Bild can't be reached where a Bild or Zwischenposition already is: no move without time.
+      if(filmPickBars){ if(free && (slot === 0 || b.t - span[0] >= BAR_SLACK)) row.appendChild(buildBarSlot(b, slot)); } // js/beats.js
+      else if(f && n && free){
         var add = row.appendChild(document.createElement('button'));
         add.type = 'button';
         add.className = 'film-bar-add';
@@ -540,7 +567,7 @@
     while(k < reached.length) betweenRow();
     // In a move, more than 3 bars in a row without a Figur fold into one line that opens on a click.
     var run = [];
-    if(f) Array.prototype.slice.call(list.children).concat([null]).forEach(function(row){
+    if(f && !filmPickBars) Array.prototype.slice.call(list.children).concat([null]).forEach(function(row){
       if(row && row.classList.contains('film-bar') && !row.querySelector('.film-bar-fig').value){ run.push(row); return; }
       if(run.length > 3){
         var key = run[0].dataset.t, gap = list.insertBefore(document.createElement('details'), run[0]);
@@ -554,15 +581,16 @@
     });
     return list;
   }
-  // Before the first Bild and after the last nobody dances: those bars stay folded into one line (#2190).
+  // Before the first Bild and after the last nobody dances: those bars stay folded into one line (#2190)
+  // — open while they are places for a new Bild (#2269).
   var filmEdgeOpen = {};
-  function buildFilmBarsEdge(span, where){
-    var bars = buildFilmBars(span);
+  function buildFilmBarsEdge(span, where, slot){
+    var bars = buildFilmBars(span, undefined, slot);
     if(!bars) return null;
     var n = bars.querySelectorAll('.film-bar').length, wrap = document.createElement('details');
     wrap.className = 'film-bars-edge';
-    wrap.open = !!filmEdgeOpen[where];
-    wrap.addEventListener('toggle', function(){ filmEdgeOpen[where] = wrap.open; });
+    wrap.open = !!filmEdgeOpen[where] || filmPickBars;
+    wrap.addEventListener('toggle', function(){ if(!filmPickBars) filmEdgeOpen[where] = wrap.open; });
     wrap.appendChild(document.createElement('summary')).textContent = n + (n === 1 ? ' Takt ' : ' Takte ') + where; // bar numbers restart per section
     wrap.appendChild(bars);
     return wrap;
@@ -1293,11 +1321,15 @@
   function renderFilmstrip(){
     // Keep the list where it was: clearing the track would otherwise jump it back to Bild 1.
     var keepTop = filmTrackEl.scrollTop, keepLeft = filmTrackEl.scrollLeft;
-    var spans = filmBarSpans(), intro = spans && buildFilmBarsEdge(spans[0], 'vor dem ersten Bild');
+    var spans = filmBarSpans();
+    // A new Bild waiting for its place goes onto a bar with the song in sync (#2269); without a song
+    // or beat grid there are no bars to pick, so a slot between two Bilder as before (#2259).
+    filmPickBars = !!(pendingBild && spans && isSyncActive() && songDurationSec()); // js/stage.js, js/playback.js
+    var intro = spans && buildFilmBarsEdge(spans[0], 'vor dem ersten Bild', 0);
     filmBarsShown = filmBarsKey(spans);
     filmTrackEl.innerHTML = '';
     if(intro) filmTrackEl.appendChild(intro);
-    var slotDef = pendingBild ? state.formations.findIndex(function(g){ return g.id === pendingBild.afterId; }) + 1 || state.formations.length : -1;
+    var slotDef = pendingBild && !filmPickBars ? state.formations.findIndex(function(g){ return g.id === pendingBild.afterId; }) + 1 || state.formations.length : -1;
     state.formations.forEach(function(f, idx){
       var card = document.createElement('div');
       card.className = 'film-card' + (idx === state.activeIndex && !editingBetween ? ' active' : ''); // while posing a Zwischenposition only its chip is marked (#2078)
@@ -1412,13 +1444,14 @@
       });
       card.addEventListener('drop', function(e){ e.preventDefault(); });
 
-      if(pendingBild) filmTrackEl.appendChild(buildBildSlot(idx, slotDef)); // before the card, so each card keeps its move right after it
+      // Before the card, so each card keeps its move right after it; with bars only where a move has none.
+      if(pendingBild && (!filmPickBars || idx && !barsBetween(spans[idx][0], spans[idx][1]).length)) filmTrackEl.appendChild(buildBildSlot(idx, slotDef)); // js/beats.js
       filmTrackEl.appendChild(card);
       autosizeFnameInput(nameInput);
       // Zwischenpositionen (see enterBetweenEdit() below) live in the gap after this Bild, so the
       // connector only makes sense while there's a next Bild to move to — never after the last one.
       if(idx < state.formations.length - 1) filmTrackEl.appendChild(buildBetweenConnector(f, idx, spans && spans[idx + 1]));
-      else{ var outro = spans && buildFilmBarsEdge(spans[idx + 1], 'nach dem letzten Bild'); if(outro) filmTrackEl.appendChild(outro); }
+      else{ var outro = spans && buildFilmBarsEdge(spans[idx + 1], 'nach dem letzten Bild', idx + 1); if(outro) filmTrackEl.appendChild(outro); }
     });
 
     var addWrap = document.createElement('div');
@@ -1433,8 +1466,15 @@
     addCard.addEventListener('click', openAddBildModal);
 
     addWrap.appendChild(addCard);
-    filmTrackEl.appendChild(pendingBild ? buildBildSlot(state.formations.length, slotDef) : addWrap);
+    if(!pendingBild) filmTrackEl.appendChild(addWrap);
+    else if(!filmPickBars) filmTrackEl.appendChild(buildBildSlot(state.formations.length, slotDef));
+    else{ // the bar under the playhead, or the next one a Bild can go
+      var places = filmTrackEl.querySelectorAll('.film-slot');
+      var def = Array.prototype.find.call(places, function(s){ return +s.dataset.end > pendingBild.at; }) || places[places.length - 1];
+      if(def) def.classList.add('is-default');
+    }
     filmPickEl.hidden = !pendingBild;
+    filmPickEl.firstElementChild.textContent = filmPickBars ? 'Takt für das neue Bild wählen' : 'Stelle für das neue Bild wählen';
     renumberFilmCategories();
     // Reordering/adding/deleting Bilder can leave the song time markers out of Bild order — keep the
     // toolbar Marker button's warning dot in sync (js/marker.js, loaded after this file).
@@ -1507,22 +1547,25 @@
     });
   }
 
-  // Where a new Bild goes — slot: the index it gets, picked in the Bilder list (#2259). Between two
+  // Where a new Bild goes — slot: the index it gets, picked in the Bilder list (#2259); at: the song
+  // time of the bar picked there (#2269), where the move it falls in splits. Otherwise between two
   // Bilder as a standstill at the start of the move out of the one before, so the move's
   // Zwischenpositionen and Drehungen go on with the new Bild (gapSplit); paused in the middle of that
-  // very move (pausedMidMove, js/playback.js) right at that spot instead (#2031): the
-  // Zwischenpositionen of the move after the spot, and the rest of a Drehung on the leg it splits,
-  // move on with the new Bild. With a song in sync it gets its place in the song as its time marker,
-  // and the two Bilder around it keep theirs, so nothing else in the song shifts. Before the first or
-  // after the last Bild it just goes there, unmarked: it starts or ends the song (syncTimes, js/stage.js).
-  function placeNewBild(f, paused, slot){
-    var n = state.formations.length, i = slot - 1;
-    if(!paused || paused.fromIdx !== i) paused = slot > 0 && slot < n ? gapSplit(slot) : null;
+  // very move (pausedMidMove, js/playback.js) right at that spot instead (#2031). Split at a spot, the
+  // Zwischenpositionen of the move after it, and the rest of a Drehung on the leg it splits, move on
+  // with the new Bild. With a song in sync it gets its place in the song as its time marker, and the
+  // two Bilder around it keep theirs, so nothing else in the song shifts. Before the first or after
+  // the last Bild it just goes there: at its bar, or unmarked, so it starts or ends the song
+  // (syncTimes, js/stage.js).
+  function placeNewBild(f, paused, slot, at){
+    var n = state.formations.length, i = slot - 1, inner = slot > 0 && slot < n;
+    if(at !== undefined) paused = inner ? gapSplit(slot, at) : null;
+    else if(!paused || paused.fromIdx !== i) paused = inner ? gapSplit(slot) : null;
     if(paused){
       var t = paused.t, prev = state.formations[i], next = state.formations[slot];
       var anchors = betweenAnchors(i, slot), times = betweenTimes(i), keep = [], moved = [];
       (prev.betweens || []).forEach(function(b, k){
-        var own = sanitizeBetweenAt(b.at) !== null;
+        var own = sanitizeBetweenAt(b.at) !== null || paused.sync && t > 0; // split at a spot in the song: each keeps its time there, spread ones too
         if(times[k] < t){ if(own) b.at = sanitizeBetweenAt(times[k] / t); keep.push(b); }
         else{ if(own) b.at = sanitizeBetweenAt((times[k] - t) / (1 - t)); moved.push(b); }
         if(b.at === null) delete b.at;
@@ -1532,12 +1575,12 @@
       prev.betweens = keep;
       f.betweens = moved;
       if(paused.sync){
-        var songTimes = syncTimes(), at = bildSnap(paused.songTime);
+        var songTimes = syncTimes(), mark = bildSnap(paused.songTime);
         if(i > 0 && formationTime(prev) === null) prev.time = snapTime(songTimes[i]);
         if(slot < n - 1 && formationTime(next) === null) next.time = snapTime(songTimes[slot]);
-        f.time = snapTime(at > songTimes[i] && at < songTimes[slot] ? at : paused.songTime); // never onto or past a neighbour's mark
+        f.time = snapTime(mark > songTimes[i] && mark < songTimes[slot] ? mark : paused.songTime); // never onto or past a neighbour's mark
       }
-    }
+    }else if(at !== undefined) f.time = snapTime(at);
     // Default names follow the position: the new one is "Bild slot+1", the untouched "Bild N" after it move up one
     state.formations.forEach(function(g, k){ if(k >= slot && g.name === 'Bild ' + (k + 1)) g.name = 'Bild ' + (k + 2); });
     f.name = 'Bild ' + (slot + 1);
@@ -1546,10 +1589,11 @@
   }
   // The new Bild in the gap before Bild `slot`: at the start of the move into it; with the song in
   // sync its mark goes halfway through the move's stretch of song, on the nearest bar line or else
-  // beat, as long as that still lies between the two.
-  function gapSplit(slot){
+  // beat, as long as that still lies between the two. at: a picked bar's time, where the move splits.
+  function gapSplit(slot, at){
     var times = isSyncActive() ? syncTimes() : [], lo = times[slot - 1], hi = times[slot];
     if(!(hi > lo)) return {fromIdx: slot - 1, t: 0}; // no song in sync, the length not known yet, or no room
+    if(at !== undefined) return {fromIdx: slot - 1, t: (at - lo) / (hi - lo), sync: true, songTime: at};
     var mid = (lo + hi) / 2, at = [bildSnap(mid), beatSnap(mid)].filter(function(u){ return u > lo && u < hi; })[0]; // js/beats.js
     return {fromIdx: slot - 1, t: 0, sync: true, songTime: at === undefined ? mid : at};
   }
@@ -1583,6 +1627,13 @@
     else renderOnionSkin(); // the active Bild's neighbours may have changed
     updatePlaybarInfo();
     updatePlayButton();
+  }
+
+  // Scrolls the Bilder list to Bild idx's card, gliding, only if it isn't in view yet; the phone's
+  // Ablauf follows the playhead itself (js/phone.js).
+  function revealFilmCard(idx){
+    var card = filmTrackEl.querySelectorAll('.film-card')[idx];
+    if(card && !phoneMq.matches) card.scrollIntoView({block: 'nearest', behavior: 'smooth'});
   }
 
   function selectFormation(idx){
