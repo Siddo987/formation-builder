@@ -1,9 +1,12 @@
 "use strict";
 
 /* ---------- the phone layout (css/app.css, „Handy / Tablet hoch“) ----------
-   Header: the page switch („Choreo ▾“ opens the workspace tabs as a menu) and „Mehr“ (Verlauf,
-   Choreos, Konto, Bedienung — the buttons the phone header hides, clicked for the user).
+   Header: the choreo's name, Rückgängig, Wiederholen and „Werkzeuge“, a sheet with the stage's tools
+   as tiles (they switch or click the stage toolbar's own controls, which the phone hides) and below
+   them Verlauf, Choreos, Konto. The pages are a tab bar at the very bottom (the workspace tabs).
+   Dock: a slim strip of the whole choreo over the buttons — swiping scrubs, a tap jumps (#2202).
    Tempo: one „1,00×“ button in the dock opens − Wert +.
+   Selection: the bar under the stage keeps the name and Drehen; „⋯“ opens all of it as a sheet.
    Ablauf: the Bilder list under the stage is the timeline. A fixed Jetzt line marks what is heard;
    playing, the list steps under it bar by bar (the bar's top edge on the line); paused, scrolling the
    list scrubs the stage, and once the finger lets go the bar under the line settles onto it. Each
@@ -14,8 +17,6 @@
   /* ----- menus ----- */
   (function(){
     var menus = [
-      {btn: document.getElementById('wsSwitchBtn'), panel: document.getElementById('wsTabs'), cls: 'open'},
-      {btn: document.getElementById('tbMoreBtn'), panel: document.getElementById('tbMenu')},
       {btn: document.getElementById('tempoChipBtn'), panel: document.getElementById('tempoControl'), cls: 'open', stay: true}
     ];
     function isOpen(m){ return m.btn.getAttribute('aria-expanded') === 'true'; }
@@ -45,15 +46,168 @@
       if(e.key === 'Escape') menus.forEach(function(m){ if(isOpen(m)) setOpen(m, false, true); });
     });
     phoneMq.addEventListener('change', function(){ menus.forEach(function(m){ if(isOpen(m)) setOpen(m, false); }); });
+    // Tempo set on the Musik page shows on the chip once Choreo is back (js/main.js sets body[data-ws]).
+    new MutationObserver(function(){ showTempo(); }).observe(document.body, {attributes: true, attributeFilter: ['data-ws']});
+  })();
 
-    // The switch shows the page that is open (js/main.js sets body[data-ws]).
-    var label = document.getElementById('wsSwitchLabel');
-    function showWs(){
-      var cur = document.querySelector('.ws-tab[aria-current="page"]');
-      label.textContent = cur ? cur.textContent.trim() : 'Choreo';
+  /* ----- Werkzeuge: the stage's tools as a sheet ----- */
+  (function(){
+    var btn = document.getElementById('toolsBtn'), backdrop = document.getElementById('toolsBackdrop'), badge = document.getElementById('toolsBadge');
+    var tiles = [].slice.call(backdrop.querySelectorAll('[data-toggle]'));
+    var layoutTile = document.getElementById('toolsLayoutTile'), layoutPick = document.getElementById('toolsLayoutSelect'), layoutSel = document.getElementById('layoutSelect');
+    var layoutOn = document.getElementById('layoutRotateField'); // shown while a Vorlage is laid on the stage (js/stage.js)
+    function target(el){ return document.getElementById(el.dataset.toggle || el.dataset.proxy); }
+    // The tiles wear the icons of the controls they stand for.
+    [].forEach.call(backdrop.querySelectorAll('[data-toggle],[data-proxy]'), function(el){
+      var t = target(el), svg = !el.querySelector('svg') && (t.type === 'checkbox' ? t.parentNode : t).querySelector('svg');
+      if(svg) el.insertBefore(svg.cloneNode(true), el.firstChild);
+    });
+
+    function sync(){
+      tiles.forEach(function(t){ t.setAttribute('aria-pressed', String(target(t).checked)); });
+      layoutTile.classList.toggle('on', !layoutOn.hidden);
+      backdrop.querySelector('[data-proxy="noteBtn"]').classList.toggle('has-note', document.getElementById('noteBtn').classList.contains('active'));
+      document.getElementById('toolsDancerCount').textContent = document.getElementById('rosterToggleCount').textContent;
+      [].forEach.call(backdrop.querySelectorAll('[data-proxy]'), function(el){ el.disabled = target(el).disabled; });
+      // The button counts what is switched on and shown (a view-only link hides some tools).
+      var n = tiles.concat(layoutTile).filter(function(t){ return (t === layoutTile ? t.classList.contains('on') : t.getAttribute('aria-pressed') === 'true') && getComputedStyle(t).display !== 'none'; }).length;
+      badge.hidden = !n;
+      badge.textContent = n;
+      btn.setAttribute('aria-label', n ? 'Werkzeuge, ' + n + ' an' : 'Werkzeuge');
     }
-    new MutationObserver(showWs).observe(document.body, {attributes: true, attributeFilter: ['data-ws']});
-    showWs();
+    function focusables(){ return [].filter.call(backdrop.querySelectorAll('button,select'), function(el){ return !el.disabled && el.getClientRects().length; }); }
+    function open(){
+      sync();
+      layoutPick.innerHTML = layoutSel.innerHTML; // the Vorlagen depend on the dancers (js/stage.js)
+      layoutPick.value = layoutSel.value;
+      layoutPick.disabled = layoutSel.disabled; // not while playing
+      backdrop.hidden = false;
+      focusables()[1].focus(); // the first tile, not the close button
+    }
+    function close(focusBack){
+      if(backdrop.hidden) return;
+      backdrop.hidden = true;
+      if(focusBack) btn.focus();
+    }
+    btn.addEventListener('click', open);
+    document.getElementById('toolsCloseBtn').addEventListener('click', function(){ close(true); });
+    backdrop.addEventListener('click', function(e){
+      if(e.target === backdrop){ close(true); return; }
+      var el = e.target.closest('button[data-toggle],button[data-proxy]');
+      if(!el) return;
+      if(el.dataset.toggle){ target(el).click(); sync(); return; } // a switch: the sheet stays, so more can be switched
+      close(true); // the focus waits on „Werkzeuge“ unless what opens takes it (the note does)
+      target(el).click();
+    });
+    layoutPick.addEventListener('change', function(){
+      layoutSel.value = layoutPick.value;
+      layoutSel.dispatchEvent(new Event('change'));
+      close(true);
+    });
+    backdrop.addEventListener('keydown', function(e){
+      if(e.key === 'Escape'){ e.preventDefault(); close(true); return; }
+      if(e.key !== 'Tab') return;
+      var f = focusables(), first = f[0], last = f[f.length - 1]; // the focus stays in the sheet
+      if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+      else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+    });
+    phoneMq.addEventListener('change', function(){ if(!phoneMq.matches) close(false); });
+    ['pathsToggle', 'clashToggle', 'pathDrawToggle'].forEach(function(id){ document.getElementById(id).addEventListener('change', sync); });
+    new MutationObserver(sync).observe(layoutOn, {attributes: true, attributeFilter: ['hidden']});
+    new MutationObserver(sync).observe(document.body, {attributes: true, attributeFilter: ['class']}); // view-only link, Tänzer-Ansicht
+    sync();
+  })();
+
+  /* ----- Auswahl: „⋯“ opens the whole selection panel as a sheet (the long-press menu, js/stage.js) ----- */
+  document.getElementById('pairMoreBtn').addEventListener('click', function(e){
+    var r = this.getBoundingClientRect(), panel = document.getElementById('pairRotate');
+    if(!openSelectionMenu(r.left, r.top) || e.detail) return; // js/stage.js; a tap leaves the focus alone, no keyboard pops up
+    var first = panel.querySelector('input:not([disabled]),button:not([hidden]):not(:disabled)');
+    if(first) first.focus({preventScroll: true}); // the button itself is gone now
+  });
+
+  /* ----- Zeitleiste im Dock (#2202): the whole choreo as a strip — the Abschnitte as grey pieces, the
+     Bilder as ticks, the played part blue. Swiping moves the playhead, a tap jumps there; running
+     playback pauses meanwhile and goes on from there, as on the desktop timeline (js/playback.js). ----- */
+  var phoneScrub = (function(){
+    var strip = document.getElementById('phoneScrub'), track = document.getElementById('phoneScrubTrack'), fill = document.getElementById('phoneScrubFill');
+    var shown = null, press = null, resume = false;
+
+    function build(){
+      if(!phoneMq.matches) return;
+      var n = state.formations.length, dur = songDurationSec(), times = isSyncActive() && dur ? syncTimes(dur) : null; // js/playback.js, js/stage.js
+      function at(i){ return times ? (times[i] === null ? null : times[i] / dur * 100) : n > 1 ? i / (n - 1) * 100 : 0; }
+      var cuts = [0], segs = '', ticks = '';
+      state.formations.forEach(function(f, i){ var x = at(i); if(i && f.category && x !== null && x > 0.5 && x < 99.5) cuts.push(x); }); // a Bild with an Abschnitt name starts one
+      cuts.push(100);
+      for(var k = 0; k + 1 < cuts.length; k++) segs += '<i style="left:calc(' + cuts[k] + '% + 1px);width:calc(' + (cuts[k + 1] - cuts[k]) + '% - 2px)"></i>';
+      state.formations.forEach(function(f, i){ var x = at(i); if(x !== null) ticks += '<b style="left:' + x + '%"></b>'; });
+      track.innerHTML = segs + ticks;
+      fill.innerHTML = segs;
+    }
+    function show(){
+      var p = Math.round(timelinePct * 100) / 100; // js/playback.js
+      if(p === shown) return;
+      shown = p;
+      strip.style.setProperty('--p', p + '%');
+      strip.setAttribute('aria-valuenow', playScrubEl.getAttribute('aria-valuenow'));
+      strip.setAttribute('aria-valuetext', playScrubEl.getAttribute('aria-valuetext') || '');
+    }
+
+    function begin(){
+      if(typeof stopMusicOnly === 'function') stopMusicOnly(); // js/music.js
+      editingBetween = null;
+      resume = playing;
+      if(playing) playPause();
+    }
+    function finish(){
+      var atEnd = !pausedAt && state.activeIndex === state.formations.length - 1; // nothing left to play there
+      if(resume && !playing && !atEnd) playPause();
+      resume = false;
+      if(!playing) saveState(); // remember the selected Bild
+    }
+    function seek(e){
+      var r = strip.getBoundingClientRect(), n = state.formations.length;
+      if(r.width > 0) scrubTo((e.clientX - r.left) / r.width, Math.min(0.25, 8 * (n - 1) / r.width)); // within 8px of a Bild: that Bild
+    }
+    strip.addEventListener('pointerdown', function(e){
+      if(e.button !== 0 || press || state.formations.length < 2) return;
+      e.preventDefault();
+      strip.setPointerCapture(e.pointerId);
+      press = {id: e.pointerId, x: e.clientX, moved: false};
+    });
+    strip.addEventListener('pointermove', function(e){
+      if(!press || e.pointerId !== press.id) return;
+      if(!press.moved){
+        if(Math.abs(e.clientX - press.x) < 5) return; // still a tap
+        press.moved = true;
+        begin();
+      }
+      seek(e);
+    });
+    function lift(e){
+      if(!press || e.pointerId !== press.id) return;
+      var p = press;
+      press = null;
+      if(e.type === 'pointercancel'){ if(p.moved) finish(); return; }
+      if(!p.moved) begin();
+      seek(e);
+      finish();
+    }
+    strip.addEventListener('pointerup', lift);
+    strip.addEventListener('pointercancel', lift);
+    // The arrow keys, Home and End do what they do on the desktop timeline.
+    strip.addEventListener('keydown', function(e){
+      var ev = new KeyboardEvent('keydown', {key: e.key, cancelable: true});
+      playScrubEl.dispatchEvent(ev);
+      if(ev.defaultPrevented) e.preventDefault();
+    });
+    // A new song, new marks or a new Bild redraw the desktop timeline's numbers (js/marker.js); the strip follows.
+    new MutationObserver(build).observe(document.getElementById('scrubTicks'), {childList: true});
+    phoneMq.addEventListener('change', build);
+    build();
+    show();
+    return {build: build, show: show};
   })();
 
   /* ----- Ablauf: the Jetzt line ----- */
@@ -197,6 +351,7 @@
         if(x.bars) h.appendChild(document.createElement('span')).textContent = x.bars + (x.bars === 1 ? ' Takt' : ' Takte');
         track.insertBefore(h, x.card);
       });
+      phoneScrub.build(); // the Abschnitte of the dock's strip too
     }
     var secTimer = 0;
     track.addEventListener('input', function(e){
@@ -258,4 +413,4 @@
   // „Neues Bild“: the + in the dock is always in reach; the list's own + sits under the whole choreo (#2259).
   document.getElementById('dockAddBildBtn').addEventListener('click', openAddBildModal); // js/formations.js
 
-  function ablaufNow(t){ ablauf(t, false); showTempo(); }
+  function ablaufNow(t){ ablauf(t, false); showTempo(); phoneScrub.show(); }

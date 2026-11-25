@@ -422,6 +422,43 @@ button.video-chip:hover{border-color:var(--line-strong);}
   .export-format > span:last-child{font-size:13px;}
 }
 
+/* ---- Werkzeuge (nur am Handy, js/phone.js): die Werkzeuge der Bühne als Kacheln, darunter die Choreo ---- */
+.tools-sheet .modal-header{position:relative;padding-top:12px;border-bottom:none;}
+.tools-sheet .modal-header::before{content:"";position:absolute;top:6px;left:50%;transform:translateX(-50%);width:36px;height:4px;border-radius:2px;background:var(--line-strong);}
+.tools-sheet .modal-header h2{font-size:15px;}
+.tools-sheet .modal-close{width:44px;height:44px;}
+.tools-sheet .modal-body{gap:0;padding:2px 12px calc(12px + env(safe-area-inset-bottom));}
+.tools-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}
+.tool-tile{
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:76px;padding:6px 4px;
+  border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--panel);color:var(--ink);
+  font-size:13px;font-weight:500;line-height:1.15;text-align:center;cursor:pointer;
+  transition:background .15s ease-out,border-color .15s ease-out,color .15s ease-out;
+}
+.tool-tile .ico{width:22px;height:22px;color:var(--ink-2);}
+.tool-tile small{font-size:12px;font-weight:400;color:var(--ink-3);font-variant-numeric:tabular-nums;}
+.tool-tile:active{background:var(--panel-3);}
+.tool-tile:disabled{opacity:.4;cursor:not-allowed;}
+.tool-tile:is([aria-pressed="true"],.on){border-color:var(--accent);background:var(--accent-wash);color:var(--accent-ink);}
+.tool-tile:is([aria-pressed="true"],.on) .ico{color:var(--accent-ink);}
+.tool-tile.has-note::after{content:"";position:absolute;top:8px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--accent);} /* dieses Bild hat eine Notiz */
+/* Vorlage: die Kachel ist die Auswahlliste selbst (unsichtbar darübergelegt), das Handy zeigt seine eigene Liste */
+#toolsLayoutTile select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
+#toolsLayoutTile:has(select:focus-visible){outline:2px solid var(--accent);outline-offset:1px;}
+#toolsLayoutTile:has(select:disabled){opacity:.4;}
+.tools-sub{margin:16px 4px 6px;font-size:13px;font-weight:600;color:var(--ink-3);}
+.tools-list{border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden;}
+.tools-row{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 16px 8px 14px;border:none;border-top:1px solid var(--line);background:transparent;color:var(--ink);text-align:left;}
+.tools-row:first-child{border-top:none;}
+.tools-row:active{background:var(--panel-3);}
+.tools-row .ico{width:20px;height:20px;color:var(--ink-2);}
+.tools-row span{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;font-size:15px;font-weight:500;}
+.tools-row small{font-size:13px;font-weight:400;color:var(--ink-3);}
+.tools-row::after{content:"";flex:none;width:7px;height:7px;border-top:2px solid var(--ink-3);border-right:2px solid var(--ink-3);transform:rotate(45deg);} /* weiter → */
+/* Wie die Leiste über der Bühne: Nur-Ansehen und die Tänzer-Ansicht haben weniger */
+body.share-readonly .tool-tile[data-toggle="pathDrawToggle"],
+body.dancer-view :is(.tool-tile[data-proxy="rosterToggleBtn"],.tool-tile[data-toggle="clashToggle"],.tool-tile[data-toggle="pathDrawToggle"],#toolsLayoutTile,.tools-row[data-proxy="historyBtn"]){display:none;}
+
 /* ---- Schritte-PDF (Druckansicht) ---- */
 #stepsPrintArea{display:none;}
 /* js/steps.js lays the pages out off screen first, to see where each one is full (#2200). */

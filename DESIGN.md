@@ -208,7 +208,7 @@ RWKREATOR looks like the editor its users already know: a canvas in the middle, 
 
 Density is high and calm. Controls are 28px tall on desktop, labels sit at 11px, and nothing is decorated. Colour is spent almost entirely on the work: the dancers on the floor carry the only saturated colours, and two semantic hues (green for couples and moves, amber for split couples) mark formation structure. The stage is the work piece; the chrome around it recedes. Light comes first, the dark theme mirrors it value for value, and a device-following mode sits between them.
 
-On the phone the same world becomes a vertical score. The desktop parts are not shrunk side by side; they are reordered around time: a one-row header with a page switch, a row of scrolling tool chips, the stage at a fixed height, and beneath it the Ablauf, where the Bilder list is the timeline, one row per bar, read top to bottom. A fixed blue Jetzt line marks what is heard; scrolling the list is scrubbing. A one-thumb dock closes the frame at the bottom.
+On the phone the same world becomes a vertical score. The desktop parts are not shrunk side by side; they are reordered around time: a one-row header with the choreo name and a Werkzeuge button, the stage sized to what is left, and beneath it the Ablauf, where the Bilder list is the timeline, one row per bar, read top to bottom. A fixed blue Jetzt line marks what is heard; scrolling the list is scrubbing. A one-thumb dock with a slim scrub strip sits above a bottom tab bar for the four pages.
 
 **Key Characteristics:**
 - Flat white panels on a #f5f5f5 canvas, 1px hairlines, no decorative shadows.
@@ -235,16 +235,16 @@ A neutral grey shell with one working blue, two structural hues and a palette of
 - **Split Amber** (`split-amber`; #f2a65a in dark): a couple split into Lead and Follow for one Bild. Role badge, dashed split rows, the Split toggle when active. Wash at 11% (15% dark).
 
 ### Tertiary
-- **Danger Red** (`danger-red`; #ff6b61 in dark): delete, clash warnings, out-of-order marks, save errors, and the 6px dot on the phone page switch when the Musik page has a warning. Wash at 9% (15% dark).
+- **Danger Red** (`danger-red`; #ff6b61 in dark): delete, clash warnings, out-of-order marks, save errors, and the 6px dot on the phone's Musik tab when that page has a warning. Wash at 9% (15% dark).
 - **Warn Cream / Warn Ink** (`warn-cream` on `warn-ink`; #3b3212 / #ffe28a in dark): read-only banner and Bild-lock notices only.
 
 ### Neutral
 - **Canvas Grey** (`canvas-grey`; #1e1e1e dark): the workspace behind the stage and behind the Musik, Teilen and Einstellungen pages.
 - **Panel White** (`panel-white`; #2c2c2c dark): header, side list, inspector, dock, cards, menus, dialogs, sheets, sticky Abschnitt headers.
-- **Field Grey** (`field-grey`; #383838 dark): the fill of every input, select and segmented control track; the current row in the phone page menu.
-- **Hover Grey** (`hover-grey`; #444444 dark): hover behind icon buttons; the pressed state of phone menu rows and the page switch.
+- **Field Grey** (`field-grey`; #383838 dark): the fill of every input, select and segmented control track; the pill behind the current page's icon in the phone tab bar.
+- **Hover Grey** (`hover-grey`; #444444 dark): hover behind icon buttons; the pressed state of phone menu rows.
 - **Hairline / Strong Hairline** (`hairline`, `hairline-strong`; #3d3d3d / #525252 dark): panel dividers, card borders and the line under each Abschnitt header; the strong one for hovered fields, dashed add buttons, timeline flags and the sheet grab handle.
-- **Ink / Secondary / Muted** (`ink`, `ink-secondary`, `ink-muted`; #f5f5f5 / #c7c7c7 / #a3a3a3 dark): primary text, values and icons, captions and labels. On the phone the choreo name above the page switch and the rhythm column sit in Muted Ink.
+- **Ink / Secondary / Muted** (`ink`, `ink-secondary`, `ink-muted`; #f5f5f5 / #c7c7c7 / #a3a3a3 dark): primary text, values and icons, captions and labels. On the phone the rhythm column sits in Muted Ink.
 - **Floor** (`floor-white`; #262626 dark) with **Grid** (`grid-line`, `grid-zero`), **Stage Edge** and **Ghost Grey**: the stage surface, its metre grid, the centre axes, and onion-skin and template dots.
 
 ### Dancer palette
@@ -266,12 +266,11 @@ Eight saturated mid-tones (`dancer-saffron` through `dancer-lilac`), assigned in
 **Character:** a single quiet sans at small sizes, the way pro editors set their chrome. Hierarchy comes from weight (500 to 600) and ink level, not size jumps. The phone steps every role up by two to four pixels so thumbs and eyes meet it at arm's length, never by adding a new face.
 
 ### Hierarchy
-- **Page Switch** (600, 17px): the phone header's "Choreo ▾", the largest type in the interface and the only phone-only role above Headline.
 - **Phone Row** (400, 16px): figure names and Zwischenposition names in the phone Ablauf, the dock play time, every focused phone input (16px so iOS does not zoom).
 - **Headline** (600, 15px, tabular): the running play time on desktop; the tempo chip and phone menu rows (500) at the same size.
 - **Title** (600, 13px, 1.3): project name, dialog and sheet titles, the live Bild name, song name, the selection label, the sticky Abschnitt headers in the phone Ablauf. Tool chips and the rhythm column use 13px at 500 / 400.
 - **Body** (400 to 500, 13px, 1.4): the base size on `body`, menu items, workspace and Musik sub-tabs.
-- **Control** (500, 12px): buttons, inputs, selects, list rows, Bild names, dancer names, hints in views; on the phone the choreo name above the page switch and the "Takt n Figur" line in the dock.
+- **Control** (500, 12px): buttons, inputs, selects, list rows, Bild names, dancer names, hints in views; on the phone the "Takt n Figur" line in the dock. The phone header's choreo name is 16px semibold.
 - **Label** (600, 11px): section heads in the inspector and in views ("Auswahl", "Bild", "Bühne"), sentence case. Regular-weight 11px in Muted Ink for field labels, captions and counts.
 - **Micro** (600, 10px): timeline Bild flags, chip numbers, step badges, stage room labels on the phone. Grid labels drop to 9px.
 
@@ -282,7 +281,7 @@ Eight saturated mid-tones (`dancer-saffron` through `dancer-lilac`), assigned in
 
 ## Layout
 
-The desktop shell is a fixed grid: a 44px header, then the Choreo workspace as three columns (Bilder/Tänzer list 256px, stage flexible, inspector 296px) over a full-width dock. Under 1200px the side columns narrow to 224 / 264px; on short landscape windows (max-height 560px) to 184 / 232px with a 40px header and a one-row dock. The page never scrolls; only lists, the inspector and the Musik, Teilen and Einstellungen pages do.
+The desktop shell is a fixed grid: a 44px header, then the Choreo workspace as three columns (Bilder/Tänzer list 256px, stage flexible, inspector 296px) over a full-width dock. Under 1200px the side columns narrow to 224 / 264px; on short landscape windows (max-height 560px) to 184 / 232px with a 40px header and a one-row dock. On small laptops (561 to 760px tall) the tool chips move into a 10.5rem column left of the stage so the floor gets the height; under 700px tall the dock timeline tightens too. The page never scrolls; only lists, the inspector and the Musik, Teilen and Einstellungen pages do.
 
 The stage is sized from its container (`container-type:size`) at the floor's real aspect ratio, inside a 3×3 frame whose outer cells carry the editable room labels, so labels never sit on the dance floor.
 
@@ -291,16 +290,17 @@ Musik is a single centred column (max 1040px, the step views 820px). Teilen & Ex
 Spacing runs on a 2px base with 4, 6, 8, 10, 12 and 16 as the common steps: 8px gaps between controls, 12 to 16px panel padding, 16px around and between cards.
 
 ### Phone
-Applies at max-width 899.98px in portrait, or anything under 600px. Controls grow to 34px (40px icon buttons). The column, top to bottom:
+Applies at max-width 899.98px in portrait, or anything under 600px. Touch targets are 44px. The column, top to bottom:
 
-1. **Header** (52px plus the top safe area, one row): the choreo name small in Muted Ink, beneath it the page switch "Choreo ▾" that opens Choreo, Musik, Teilen & Export and Einstellungen as a menu; at the right Rückgängig, Wiederholen and Mehr (Verlauf, Choreos, Konto, Bedienung). The desktop workspace tabs are hidden.
-2. **Tool row**: a single non-wrapping row of 34px chips (Tänzer n first, then Wege, Abstände prüfen, Weg zeichnen, Notiz, Videos), 8px gaps, scrolling sideways; the last 28px fade out to say the row continues.
-3. **Stage** at a fixed height of min(40dvh, 100vw) (min(34dvh, 100vw) on phones under 700px tall), so nothing below it ever pushes it around.
-4. **Selection bar** (50px, only while something is selected; otherwise taken out of the flow): the selection's actions in one scrolling row.
+1. **Header** (52px plus the top safe area, one row; 48px on phones under 700px tall): the choreo name (16px, 600), Rückgängig, Wiederholen and one "Werkzeuge" button that counts the tools switched on. It opens a bottom sheet: tiles for Tänzer, Wege, Abstände prüfen, Weg zeichnen, Notiz, Videos, Vorlage and Bedienung (toggles stay open and show their state), then rows for Verlauf, Choreos and Konto.
+2. **Context row**: only while it has something to say (Vorlage rotation, Weg zeichnen mode, a locked Bild); otherwise gone.
+3. **Stage**: whatever the column leaves after the fixed chrome and at least 190px of Ablauf (200px on short phones), capped at min(48dvh, 100vw).
+4. **Selection bar** (52px, only while something is selected): the label, the turn field and a "⋯" button that opens all selection actions as a sheet. It never scrolls sideways.
 5. **Ablauf**: fills the rest and is the only thing that scrolls. Bilder are rows with a 48px preview and 8px padding; under each, one row per bar (min 32px, 34px for named moves) with the bar number in a fixed 24px column on the left and the rhythm column right-aligned. The Jetzt line sits fixed 92px below the list top (84px on short phones); the list is padded so the first bar and, through a 60dvh tail, the last bar can both reach it.
-6. **Dock** (56px row plus the bottom safe area): previous, play (48px), next; the play time and "Takt n Figur" stacked; the tempo chip at the right. The desktop scrubber, metronome and zoom are hidden; the Ablauf is the timeline.
+6. **Dock**: a 30px scrub strip (Abschnitte as grey segments, Bild ticks beneath, the played part in Selection Blue with a 14px knob; tap jumps, a swipe scrubs), then the 56px row: previous, play, next; the play time and "Takt n Figur" stacked; the tempo chip at the right. The desktop scrubber, metronome and zoom are hidden.
+7. **Tab bar** (56px plus the bottom safe area, fixed): Choreo, Musik, Teilen, Einstellungen as icon over label; the current page's icon sits on a Field Grey pill.
 
-The dancer list becomes a bottom sheet (12px top corners, grab handle, scrim, max 78dvh); dialogs dock to the bottom the same way at max 92dvh. Choreo-wide settings live on the Einstellungen page, reached through the page switch. Inputs move to 16px text so iOS does not zoom.
+The dancer list becomes a bottom sheet (12px top corners, grab handle, scrim, max 78dvh); dialogs dock to the bottom the same way at max 92dvh. Choreo-wide settings live on the Einstellungen page, reached through the tab bar. Inputs move to 16px text so iOS does not zoom.
 
 **Dancer view** on the phone keeps the stage on top and puts the chosen dancer's panel first; with nobody chosen it shows the same Ablauf read-only (no add, move or remove controls, figure names not editable).
 
@@ -323,7 +323,7 @@ Flat by default. Panels, cards, list rows and the stage separate by tone (white 
 
 ### Shadow Vocabulary
 - **Float** (`0 10px 30px -8px var(--shadow), 0 0 0 .5px var(--shadow)`): desktop project menu, popovers, the floating selection bar.
-- **Phone Menu** (`0 12px 32px -8px var(--shadow)` over a 1px Hairline border): the phone page menu, the Mehr menu and the tempo popover.
+- **Phone Menu** (`0 12px 32px -8px var(--shadow)` over a 1px Hairline border): the tempo popover.
 - **Dialog** (`0 20px 50px -12px var(--shadow), 0 0 0 .5px var(--shadow)`): modal dialogs.
 - **Sheet** (`0 -10px 40px -10px var(--shadow)`): phone bottom sheets.
 - **Stage** (`0 0 0 1px var(--stage-edge), 0 1px 3px rgba(0,0,0,.06)`): the dance floor.
@@ -342,7 +342,7 @@ Borders are 1px solid hairlines. Dashed borders carry meaning: the add buttons (
 
 The Jetzt line is a 2px full-width rule in Selection Blue with a small right-pointing pointer (7×10px) at its left end; it is the only triangle in the interface.
 
-Icons are inline SVG line icons, 2px stroke, round caps and joins, 13 to 16px, in currentColor. On the phone the tool chips carry an icon in Secondary Ink before the label (Link Blue when checked); the page switch carries a chevron that turns 180° while its menu is open.
+Icons are inline SVG line icons, 2px stroke, round caps and joins, 13 to 16px, in currentColor. On the phone the Werkzeuge tiles and the tab bar carry a 22px icon above their label.
 
 ## Components
 
@@ -358,7 +358,7 @@ Restrained, exact and quiet: controls look like the ones in a professional desig
 - **Toggle:** a ghost button whose pressed state is the Selection Wash with a blue border and Link Blue text.
 
 ### Chips
-- **Tool chips** above the stage: ghost buttons and toggles (Panel White, Hairline, 5px, 28px; 34px with 13px text, 11px padding and a leading icon on the phone). Checked: Selection Wash, Selection Blue border, Link Blue text and icon. On the phone they form one sideways-scrolling row with a 28px edge fade.
+- **Tool chips** above the stage: ghost buttons and toggles (Panel White, Hairline, 5px, 28px). Checked: Selection Wash, Selection Blue border, Link Blue text and icon. On the phone they become tiles in the Werkzeuge sheet.
 - **Tempo chip** (phone dock): 40px tall, at least 64px wide, 15px semibold tabular value ("1,00×"); while its popover is open it takes the Selection Wash, blue border and Link Blue text. The popover rises above the dock at the right edge: 44px − and + steps around the value, 8px corners, Phone Menu shadow.
 - **Move chips** between Bilder: 20px squares, 4px corners, Pair Green border and wash; solid green with panel-coloured text when active. Add and speed chips are dashed until set.
 - **Timeline flags:** small white tags with a hairline and a tick; the current Bild fills with Fill Blue and white text. On the phone Musik page: 20px tall, 12px text, two staggered heights by collision, tick only when there is no room.
@@ -370,11 +370,11 @@ Restrained, exact and quiet: controls look like the ones in a professional desig
 - **Inline-editable text** (project name, Bild names, figure names, dancer names, room labels): transparent until hover, then a hairline; on focus the same blue outline. On the phone, the choreo name grows to 16px Ink while focused.
 
 ### Navigation
-- **Workspace tabs** (desktop: Choreo · Musik · Teilen & Export) sit in the header: 13px medium Muted Ink, the current tab in Ink semibold with a 2px Ink underline at the header's bottom edge. Musik sub-tabs follow the same pattern, with numbered circle badges; on the phone they scroll sideways with the same 28px edge fade.
-- **Page switch** (phone): "Choreo ▾" in 17px semibold Ink, transparent, Hover Grey when pressed, chevron in Secondary Ink. It opens the workspaces plus Einstellungen as a phone menu at the left; the current page row is Field Grey in Ink semibold.
-- **Mehr menu** (phone): the same menu at the right for Verlauf, Choreos, Konto and Bedienung.
+- **Workspace tabs** (desktop: Choreo · Musik · Teilen & Export) sit in the header: 13px medium Muted Ink, the current tab in Ink semibold with a 2px Ink underline at the header's bottom edge. Musik sub-tabs follow the same pattern, with numbered circle badges; on the phone the three share the width in equal columns and wrap their text instead of scrolling.
+- **Tab bar** (phone): the four pages fixed at the bottom, 12px labels in Muted Ink under 22px icons; the current page in Ink semibold with its icon on a Field Grey pill. A Musik warning adds the 6px Danger Red dot to its icon.
+- **Werkzeuge sheet** (phone): a bottom sheet with four columns of 76px tiles (icon over label, Hairline, 8px corners; switched-on tools in Selection Wash with a Selection Blue border), then 56px rows with a caption for Verlauf, Choreos and Konto. Escape, the close button and the scrim close it and focus returns to the Werkzeuge button.
 - **Phone menus:** at least 15rem wide, 4px padding, Panel White, 1px Hairline, 8px corners, Phone Menu shadow; rows 44px, 15px medium Secondary Ink, left-aligned; pressed or focused rows turn Hover Grey with Ink. Opening one closes the others; Escape and an outside tap close it.
-- **Segmented control** (desktop Bilder | Tänzer): a Field Grey track with 2px padding; the selected segment becomes a white chip with a hairline ring. Hidden on the phone, where the Tänzer chip opens the dancer sheet.
+- **Segmented control** (desktop Bilder | Tänzer): a Field Grey track with 2px padding; the selected segment becomes a white chip with a hairline ring. Hidden on the phone, where the Tänzer tile opens the dancer sheet.
 - **Project menu** (desktop): a floating 248px panel of 32px rows with muted icons and hairline separators.
 
 ### Cards / Containers
@@ -415,7 +415,7 @@ A delete button first arms: it fills red with panel-coloured icon and pulses a r
 - **Do** animate state changes as 150ms ease-out on background, border, colour or opacity, and honour prefers-reduced-motion.
 - **Do** set tabular numerals on each numeric element individually.
 - **Do** define every colour as a token with a light value and a dark mirror under both the prefers-color-scheme guard and data-theme="dark".
-- **Do** give every function a visible control; context menus and shortcuts are extra paths. On the phone, hidden header actions live in Mehr, hidden pages in the page switch.
+- **Do** give every function a visible control; context menus and shortcuts are extra paths. On the phone, tools and project actions live in the Werkzeuge sheet, pages in the tab bar.
 - **Do** keep the phone stage at its fixed height and let only the Ablauf scroll beneath it.
 - **Do** show phone editing controls only on the active Bild and the now bar; leave every other Ablauf row quiet.
 - **Do** fade the trailing 28px of a sideways-scrolling row so it reads as continuing.

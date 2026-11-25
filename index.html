@@ -46,14 +46,14 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
       <div class="project-name-field">
         <input type="text" class="project-name" id="projectNameInput" placeholder="Name der Choreo" maxlength="60" aria-label="Name der Choreo (wird auch als Dateiname verwendet)">
       </div>
-      <button class="ws-switch phone-only" id="wsSwitchBtn" type="button" aria-expanded="false" aria-controls="wsTabs"><span id="wsSwitchLabel">Choreo</span><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button>
     </div>
 
+    <!-- Am Handy die Leiste ganz unten, mit Symbol über dem Namen -->
     <nav class="ws-tabs" id="wsTabs" aria-label="Arbeitsbereiche">
-      <button class="ws-tab" id="wsChoreoTab" type="button" data-ws="choreo" aria-current="page">Choreo</button>
-      <button class="ws-tab" id="wsMusikTab" type="button" data-ws="musik">Musik</button>
-      <button class="ws-tab" id="exportBtn" type="button" data-ws="teilen">Teilen &amp; Export</button>
-      <button class="ws-tab" id="wsEinstellungenTab" type="button" data-ws="einstellungen">Einstellungen</button>
+      <button class="ws-tab" id="wsChoreoTab" type="button" data-ws="choreo" aria-current="page"><svg class="ico ws-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.6"/><circle cx="15" cy="9" r="1.6"/><circle cx="12" cy="15" r="1.6"/></svg><span>Choreo</span></button>
+      <button class="ws-tab" id="wsMusikTab" type="button" data-ws="musik"><svg class="ico ws-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>Musik</span></button>
+      <button class="ws-tab" id="exportBtn" type="button" data-ws="teilen"><svg class="ico ws-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg><span>Teilen<span class="ws-long"> &amp; Export</span></span></button>
+      <button class="ws-tab" id="wsEinstellungenTab" type="button" data-ws="einstellungen"><svg class="ico ws-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg><span>Einstellungen</span></button>
     </nav>
 
     <span class="import-error" id="importError" role="alert" hidden>Datei konnte nicht gelesen werden (ungültiges .stg/.auf-Format)</span>
@@ -76,15 +76,10 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
       <button class="btn-icon" id="accountBtn" type="button" aria-haspopup="dialog" aria-label="Konto &amp; Choreos" title="Konto &amp; Choreos">
         <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
       </button>
-      <button class="btn-icon phone-only" id="tbMoreBtn" type="button" aria-expanded="false" aria-controls="tbMenu" aria-label="Mehr: Verlauf, Choreos, Konto, Bedienung">
-        <svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
+      <button class="tools-btn phone-only" id="toolsBtn" type="button" aria-haspopup="dialog" aria-controls="toolsBackdrop">
+        <svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        <span>Werkzeuge</span><span class="tools-badge" id="toolsBadge" aria-hidden="true" hidden></span>
       </button>
-    </div>
-    <div class="tb-menu" id="tbMenu" hidden>
-      <button type="button" data-proxy="historyBtn">Verlauf</button>
-      <button type="button" data-proxy="importBtn">Choreos öffnen oder neu anlegen</button>
-      <button type="button" data-proxy="accountBtn">Konto</button>
-      <button type="button" data-proxy="helpBtn">Bedienung und Gesten</button>
     </div>
   </header>
 
@@ -207,6 +202,7 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
             <button class="btn-ghost" id="pairSameRoleBtn" type="button" hidden title="Wählt alle Tänzer mit dieser Rolle aus allen gespeicherten Paaren aus.">Alle auswählen</button>
           </div>
           <span class="pair-rotate-hint">Die ganze Auswahl wird gemeinsam gegriffen, verschoben und gedreht. Strg/Cmd-Klick wählt einzelne Tänzer ab oder dazu, Esc hebt die Auswahl auf.</span>
+          <button class="btn-icon phone-only pair-more-btn" id="pairMoreBtn" type="button" aria-haspopup="dialog" aria-label="Alle Funktionen der Auswahl" title="Alle Funktionen der Auswahl"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
           <button class="btn-icon" id="pairRotateClearBtn" type="button" aria-label="Auswahl aufheben" title="Auswahl aufheben (Esc)"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         <p class="context-idle"><span>Klicken oder Tippen wählt einen Punkt aus</span><span class="hint-mouse">Rechtsklick zeigt alle Funktionen</span><span class="hint-touch">Lange drücken zeigt alle Funktionen</span></p>
@@ -214,6 +210,12 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
     </aside>
 
     <footer class="dock playbar" aria-label="Abspielen">
+      <!-- Handy (#2202): die ganze Choreo als schmaler Streifen — wischen spult, tippen springt (js/phone.js) -->
+      <div class="phone-scrub" id="phoneScrub" role="slider" tabindex="0" aria-label="Position in der Choreo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="ps-track" id="phoneScrubTrack"></div>
+        <div class="ps-fill" id="phoneScrubFill"></div>
+        <span class="ps-knob"></span>
+      </div>
       <div class="dock-bar">
         <div class="transport">
           <button class="btn-icon" id="prevBtn" aria-label="Vorheriges Bild" title="Vorheriges Bild" type="button">
@@ -757,6 +759,35 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
   </main>
 </div>
 
+
+<!-- Handy: alle Werkzeuge der Bühne und die Choreo-Sachen hinter dem Knopf „Werkzeuge“ im Kopf (js/phone.js).
+     Die Kacheln schalten die Werkzeuge der Bühnenleiste oder klicken deren Knöpfe; ihre Symbole kommen von dort. -->
+<div class="modal-backdrop" id="toolsBackdrop" hidden>
+  <div class="modal tools-sheet" role="dialog" aria-modal="true" aria-labelledby="toolsTitle">
+    <div class="modal-header">
+      <h2 id="toolsTitle">Werkzeuge</h2>
+      <button class="modal-close" id="toolsCloseBtn" type="button" aria-label="Schließen"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="tools-grid">
+        <button class="tool-tile" type="button" data-proxy="rosterToggleBtn"><span>Tänzer <small id="toolsDancerCount"></small></span></button>
+        <button class="tool-tile" type="button" data-toggle="pathsToggle" aria-pressed="false"><span>Wege</span></button>
+        <button class="tool-tile" type="button" data-toggle="clashToggle" aria-pressed="false"><span>Abstände prüfen</span></button>
+        <button class="tool-tile" type="button" data-toggle="pathDrawToggle" aria-pressed="false"><span>Weg zeichnen</span></button>
+        <button class="tool-tile" type="button" data-proxy="noteBtn"><span>Notiz</span></button>
+        <button class="tool-tile" type="button" data-proxy="videosBtn"><span>Videos</span></button>
+        <label class="tool-tile" id="toolsLayoutTile"><svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3h7v7H3z"/><path d="M14 14h7v7h-7z"/><path d="M14 3h7v7h-7z" stroke-dasharray="2 2"/><path d="M3 14h7v7H3z" stroke-dasharray="2 2"/></svg><span>Vorlage</span><select id="toolsLayoutSelect" aria-label="Vorlage einblenden"></select></label>
+        <button class="tool-tile" type="button" data-proxy="helpBtn"><svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span>Bedienung</span></button>
+      </div>
+      <h3 class="tools-sub">Choreo</h3>
+      <div class="tools-list">
+        <button class="tools-row" type="button" data-proxy="historyBtn"><span>Verlauf<small>Alle Stände und wer was geändert hat</small></span></button>
+        <button class="tools-row" type="button" data-proxy="importBtn"><span>Choreos<small>Andere Choreo öffnen oder neu anlegen</small></span></button>
+        <button class="tools-row" type="button" data-proxy="accountBtn"><span>Konto<small>Anmelden und deine Choreos</small></span></button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <div class="modal-backdrop" id="helpBackdrop" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">

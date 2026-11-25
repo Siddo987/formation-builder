@@ -359,7 +359,7 @@ body:not(.roster-open) .filmstrip-area{display:flex;}
 body.roster-open .roster{display:flex;}
 .roster-header{display:none;}
 .phone-only{display:none !important;}
-.tool-ico,.ablauf-now,.film-bar-p{display:none;}
+.tool-ico,.ablauf-now,.film-bar-p,.ws-tab .ws-ico,.phone-scrub{display:none;}
 .settings-hint .hint-touch{display:none;}
 .drawer-scrim{display:none;}
 .dancer-panel{display:none;}
@@ -1116,6 +1116,31 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
   .film-track{--pv:34px;}
   .scrub.synced{height:76px;}
 }
+/* Kleine Laptops (#2261): die Werkzeuge stehen als Spalte neben der Bühne statt als Zeile darüber —
+   links und rechts ist ohnehin Platz, die Höhe bekommt die Bühne. */
+@media (min-width:900px) and (min-height:561px) and (max-height:760px){
+  .center{flex-direction:row;}
+  .stage-toolbar{flex:none;flex-direction:column;align-items:stretch;flex-wrap:nowrap;width:10.5rem;min-height:0;padding:12px 0 12px 12px;overflow-y:auto;scrollbar-width:none;}
+  .stage-toolbar-spacer{display:none;}
+  .stage-toolbar > *{flex:none;}
+  .stage-toolbar .float-pill,.stage-toolbar .tool-toggle{justify-content:flex-start;gap:6px;}
+  .stage-toolbar .tool-ico{display:block;color:var(--ink-2);} /* wie Notiz und Videos: Symbol vor dem Namen */
+  .tool-toggle:has(input:checked) .tool-ico{color:var(--accent-ink);}
+  #videosBtn .tool-lbl,#noteBtn .tool-lbl{display:inline;}
+  .layout-select-wrap .tool-label{display:none;}
+  .layout-select-wrap{flex-wrap:wrap;height:auto;min-height:var(--ctl-h);padding:2px;}
+  .layout-select-wrap select{flex:1;min-width:0;max-width:none;}
+  .layout-rotate-field{padding:2px 4px;}
+  .bild-lock-banner{height:auto;min-height:var(--ctl-h);padding:5px 10px;white-space:normal;line-height:1.35;}
+  .stage-wrap{padding:8px 12px 6px;}
+  .stage-frame{--lab:1.35rem;}
+}
+/* … und unter 700px das Dock enger, die Zeitleiste flacher */
+@media (min-width:900px) and (min-height:561px) and (max-height:700px){
+  .dock{gap:4px;padding:4px 12px 6px;}
+  .dock-bar{min-height:32px;}
+  .scrub.synced{height:64px;}
+}
 /* Handy quer und sehr niedrige Fenster: alles enger */
 @media (max-height:560px) and (orientation:landscape){
   :root{--tb-h:40px;--side-w:184px;--insp-w:232px;}
@@ -1144,41 +1169,48 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
    ===================================================================== */
 @media (max-width:899.98px) and (orientation:portrait),(max-width:599.98px){
   .readonly-more{display:none;}
-  :root{--ctl-h:34px;}
-  .app{grid-template-rows:auto minmax(0,1fr);}
+  :root{
+    --ctl-h:34px;
+    /* Höhen des Rahmens um Bühne und Ablauf; kleine Handys nehmen engere (unten) */
+    --ph-head:52px;--ph-strip:30px;--ph-row:56px;--ph-tabs:56px;
+    --ph-chrome:calc(var(--ph-head) + var(--ph-strip) + var(--ph-row) + var(--ph-tabs) + 7px); /* + Haarlinien und der Rand unter dem Dock */
+    --ablauf-min:190px;
+  }
+  /* Die Seiten als Leiste ganz unten (fest); der Rahmen lässt ihr Platz */
+  .app{grid-template-rows:auto minmax(0,1fr);padding-bottom:calc(var(--ph-tabs) + 1px + env(safe-area-inset-bottom));}
   .ws{grid-row:2;}
 
-  /* Kopfleiste in einer Zeile: der Name klein, darunter die Seitenwahl (öffnet die Bereiche als Menü);
-     rechts Rückgängig, Wiederholen und Mehr (Verlauf, Choreos, Konto, Bedienung — js/phone.js) */
-  .topbar{gap:0;height:calc(52px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 4px 0 14px;}
-  .brand{flex:1 1 auto;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;height:52px;}
+  /* Kopfleiste in einer Zeile: der Name der Choreo, Rückgängig, Wiederholen und „Werkzeuge“ (ein Blatt mit
+     allen Werkzeugen der Bühne, darunter Verlauf, Choreos, Konto — js/phone.js) */
+  .topbar{gap:0;height:calc(var(--ph-head) + env(safe-area-inset-top));padding:env(safe-area-inset-top) 4px 0 16px;}
+  .brand{flex:1 1 0;min-width:0;height:var(--ph-head);}
   .brand-mark{display:none;}
-  .project-name-field{align-self:stretch;}
-  .project-name{width:100%;height:20px;margin-left:-6px;font-size:12px;font-weight:500;color:var(--ink-3);}
-  .project-name:focus{height:28px;font-size:16px;color:var(--ink);}
-  .ws-switch{display:inline-flex !important;align-items:center;gap:3px;height:28px;margin-left:-4px;padding:0 4px;border:none;border-radius:var(--radius);background:transparent;color:var(--ink);font-size:17px;font-weight:600;}
-  .ws-switch .ico{color:var(--ink-2);transition:transform .15s ease-out;}
-  .ws-switch[aria-expanded="true"] .ico{transform:rotate(180deg);}
-  .ws-switch:active{background:var(--panel-3);}
-  body:has(#markerBtn.has-warning) .ws-switch{position:relative;}
-  body:has(#markerBtn.has-warning) .ws-switch::after{content:"";position:absolute;top:4px;right:-4px;width:6px;height:6px;border-radius:50%;background:var(--danger);}
-  .ws-tabs{display:none;}
-  .ws-tabs.open,.tb-menu{
-    display:flex;flex-direction:column;align-items:stretch;gap:0;
-    position:absolute;top:calc(100% - 4px);z-index:70;min-width:15rem;margin:0;padding:4px;
-    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:0 12px 32px -8px var(--shadow);
-  }
-  .ws-tabs.open{left:8px;}
-  .tb-menu{right:8px;}
-  .tb-menu[hidden]{display:none;}
-  .ws-tab,.tb-menu button{height:44px;padding:0 12px;border:none;border-radius:var(--radius);background:transparent;color:var(--ink-2);font-size:15px;font-weight:500;text-align:left;}
-  .ws-tab::after{display:none;}
-  .ws-tab[aria-current="page"]{background:var(--panel-2);color:var(--ink);font-weight:600;}
-  .ws-tab:active,.tb-menu button:active,.tb-menu button:focus-visible{background:var(--panel-3);color:var(--ink);}
-  body.dancer-view .tb-menu [data-proxy="historyBtn"]{display:none;}
+  .project-name-field{flex:1;min-width:0;}
+  .project-name{width:100%;height:44px;margin-left:-7px;font-size:16px;font-weight:600;}
   .tb-history{margin-left:0;padding-right:0;border-right:none;}
   #historyBtn,#importBtn,#accountBtn{display:none;}
   .btn-icon{width:40px;height:40px;}
+  .topbar .btn-icon{width:44px;height:44px;}
+  .topbar .btn-icon .ico{width:20px;height:20px;}
+  .tools-btn{
+    align-items:center;gap:7px;height:44px;margin:0 4px 0 4px;padding:0 12px 0 11px;
+    border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--panel);color:var(--ink);
+    font-size:15px;font-weight:500;white-space:nowrap;transition:background .15s ease-out,border-color .15s ease-out;
+  }
+  .tools-btn .ico{color:var(--ink-2);}
+  .tools-btn:active{background:var(--panel-3);}
+  .tools-badge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--primary);color:#fff;font-size:11px;font-weight:600;line-height:18px;text-align:center;font-variant-numeric:tabular-nums;}
+  /* Seitenleiste unten: Symbol über dem Namen, die offene Seite mit grauer Pille */
+  .ws-tabs{
+    position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;align-items:stretch;gap:0;margin:0;
+    padding:0 4px env(safe-area-inset-bottom);background:var(--panel);border-top:1px solid var(--line);
+  }
+  .ws-tab{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:3px;height:var(--ph-tabs);padding:2px 0 0;font-size:12px;font-weight:500;color:var(--ink-3);}
+  .ws-tab .ws-ico{display:block;box-sizing:content-box;padding:3px 17px;border-radius:14px;transition:background .15s ease-out;}
+  .ws-tab[aria-current="page"]{color:var(--ink);font-weight:600;}
+  .ws-tab[aria-current="page"] .ws-ico{background:var(--panel-3);}
+  .ws-tab::after,.ws-long{display:none;}
+  body:has(#markerBtn.has-warning) #wsMusikTab::before{top:5px;right:calc(50% - 22px);}
   .import-error{
     position:absolute;top:calc(100% + 6px);left:10px;right:10px;z-index:60;max-width:none;
     background:var(--panel);border:1px solid var(--danger);border-radius:var(--radius-lg);
@@ -1193,55 +1225,72 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
   /* Ohne Auswahl keine Leiste unter der Bühne; unsichtbar statt weg, weil das Lange-drücken-Menü in ihr steckt */
   body:not(.has-selection) .inspector{position:absolute;visibility:hidden;}
   body:not(.has-selection) .pair-rotate.floating{visibility:visible;}
-  .insp-sel .insp-h-row{display:none;} /* Bedienung steht unter Mehr */
-  .dock{order:4;padding-bottom:calc(8px + env(safe-area-inset-bottom));}
+  .insp-sel .insp-h-row{display:none;} /* Bedienung steht unter Werkzeuge */
+  .dock{order:4;}
   .phone-only{display:inline-flex !important;}
   .side-tabs{display:none;}
   body.roster-open .filmstrip-area{display:flex;}
-  .stage-toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;min-height:0;padding:8px 12px 2px;
-    mask-image:linear-gradient(to right,var(--ink) calc(100% - 28px),transparent);} /* der Rand zeigt: hier geht es weiter */
-  .tool-toggle,.float-pill{gap:6px;height:34px;padding:0 11px;font-size:13px;}
-  .tool-ico{display:block;color:var(--ink-2);}
-  .tool-toggle:has(input:checked) .tool-ico{color:var(--accent-ink);}
-  .stage-toolbar::-webkit-scrollbar{display:none;}
-  .stage-toolbar > *{flex:none;}
-  .stage-toolbar > .phone-only{order:-1;} /* Tänzer zuerst, der Rest darf scrollen */
-  .stage-toolbar > .layout-select-wrap{order:5;}
-  .stage-toolbar-spacer{flex:1 0 0;}
+  /* Die Werkzeuge stehen im Blatt „Werkzeuge“; über der Bühne bleibt nur, was gerade läuft: die
+     eingeblendete Vorlage (drehen, Größe), die Art beim Weg zeichnen, wer dieses Bild gerade bearbeitet. */
+  .stage-toolbar{flex-wrap:wrap;gap:6px;min-height:0;padding:6px 12px 2px;}
+  .stage-toolbar > :not(.layout-select-wrap,#pathDrawMode,#bildLockBanner){display:none !important;}
+  .stage-toolbar:not(:has(#layoutRotateField:not([hidden]),#pathDrawMode:not([hidden]),#bildLockBanner:not([hidden]))),
+  .layout-select-wrap:has(#layoutRotateField[hidden]){display:none;}
+  .stage-toolbar .float-pill{gap:6px;height:44px;padding:0 4px 0 10px;font-size:13px;}
+  .stage-toolbar select{height:40px;}
   .layout-select-wrap .tool-label{display:none;}
   .layout-select-wrap select{max-width:7.5rem;}
-  .stage-wrap{flex:none;height:min(40dvh,100vw);padding:0 4px 4px;}
+  .layout-rotate-field .coord-input{width:56px;height:36px;font-size:16px;}
+  .tool-ico{display:block;}
+  /* Bühne: so hoch, wie der Rahmen und mindestens --ablauf-min Ablauf es lassen, höchstens 48dvh oder
+     die Breite. Fest, damit sie nicht springt, wenn darunter die Auswahl-Leiste kommt. */
+  .stage-wrap{
+    flex:none;padding:4px 4px 4px;
+    height:clamp(200px,calc(100dvh - var(--ph-chrome) - var(--ph-extra,0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--ablauf-min)),min(48dvh,100vw));
+  }
+  body:has(#readonlyBanner:not([hidden])){--ph-extra:29px;}
   .stage-frame{--lab:1.1rem;}
   .room-label{font-size:10px;}
   .room-label-left,.room-label-right{width:calc(var(--sh) * .7);}
+  /* Die Notiz öffnet aus dem Blatt, nicht von einem Knopf über der Bühne: oben über der Bühne */
+  .note-popover{left:50% !important;top:calc(var(--ph-head) + env(safe-area-inset-top) + 8px) !important;}
 
-  /* Auswahl als Leiste unter der Bühne (fest hoch, damit die Bühne nicht springt) */
-  .insp-sel{flex-direction:row;align-items:center;gap:8px;height:50px;padding:0 10px;border-bottom:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;}
-  .insp-sel::-webkit-scrollbar{display:none;}
+  /* Auswahl als Leiste unter der Bühne (fest hoch, damit die Bühne nicht springt): wer, Drehen und „⋯“,
+     das alles andere als Blatt öffnet — nichts muss seitlich scrollen. */
+  .insp-sel{flex-direction:row;align-items:center;gap:8px;height:52px;padding:0 4px 0 12px;border-bottom:none;overflow:hidden;}
   .insp-sel .insp-h-row{order:2;flex:none;}
   .insp-sel .insp-h{display:none;}
   .context-idle{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;text-align:center;}
   .context-idle span{display:inline;}
   .context-idle span + span::before{content:"·";margin:0 .5em;opacity:.7;}
   .pair-rotate:not([hidden]):not(.floating) ~ .insp-h-row{display:none;}
-  .pair-rotate{flex:none;flex-direction:row;align-items:center;gap:6px;margin:0 auto;}
-  .pair-rotate-label{max-width:9rem;padding-right:6px;border-right:1px solid var(--line);}
-  .pair-rotate-input{width:4.8rem;}
-  .pair-rotate-turn{flex-wrap:nowrap;align-items:center;}
-  .pair-rotate-pivot{flex:0 1 9rem;}
-  .pair-turn{padding-left:6px;border-left:1px solid var(--line);}
+  .pair-rotate{flex:1 1 auto;min-width:0;flex-direction:row;align-items:center;gap:4px;}
+  .pair-rotate-label{flex:1 1 auto;min-width:0;padding-right:4px;font-size:14px;}
+  .pair-rotate:not(.floating) :is(.pair-rotate-pivot,.pair-turn,.pair-rotate-actions,.pair-rotate-long){display:none;}
+  .pair-rotate:not(.floating) .pair-rotate-short{display:inline;}
+  .pair-rotate-turn{flex:none;flex-wrap:nowrap;align-items:center;}
+  .insp-sel :is(.pair-rotate-input,.btn-ghost){height:44px;}
+  .pair-rotate:not(.floating) .pair-rotate-input{width:5.6rem;}
+  .insp-sel .pair-rotate-pivot{height:44px;}
   .pair-turn-label{display:none;}
   .pair-turn-ico{display:block;}
-  .pair-rotate-actions{flex-direction:row;}
   .pair-rotate-hint{display:none;}
+  .insp-sel .btn-icon{width:44px;height:44px;}
   #pairRotateClearBtn{position:static;}
-  .pair-rotate.floating{flex-direction:column;align-items:stretch;}
-  .pair-rotate.floating .pair-rotate-label{max-width:none;border-right:none;}
-  .pair-rotate.floating .pair-turn{padding-left:0;border-left:none;}
-  .pair-rotate.floating .pair-turn-label{display:block;}
+  /* Alle Funktionen (⋯ oder lange drücken) als Blatt von unten */
+  .pair-rotate.floating{
+    left:0 !important;right:0;top:auto !important;bottom:0;width:auto;min-width:0;max-width:none;max-height:78dvh;
+    flex-direction:column;align-items:stretch;gap:10px;padding:16px 16px calc(16px + env(safe-area-inset-bottom));
+    border-bottom:none;border-radius:12px 12px 0 0;box-shadow:0 -10px 40px -10px var(--shadow);
+  }
+  .pair-rotate.floating .pair-more-btn{display:none !important;}
+  .pair-rotate.floating .pair-rotate-label{padding-right:48px;font-size:15px;}
+  .pair-rotate.floating .pair-rotate-turn{flex-wrap:wrap;}
+  .pair-rotate.floating .pair-rotate-input{flex:1;}
+  .pair-rotate.floating .pair-turn-label{display:block;font-size:13px;}
   .pair-rotate.floating .pair-turn-ico{display:none;}
   .pair-rotate.floating .pair-rotate-actions{flex-direction:column;}
-  .pair-rotate.floating #pairRotateClearBtn{position:absolute;}
+  .pair-rotate.floating #pairRotateClearBtn{position:absolute;top:6px;right:6px;}
 
   .roster-header::before{content:"";position:absolute;top:6px;left:50%;transform:translateX(-50%);width:36px;height:4px;border-radius:2px;background:var(--line-strong);}
   .sheet-title{font-size:13px;font-weight:600;}
@@ -1304,11 +1353,22 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
   .coord-input{height:30px;font-size:16px;}
   .dancer-row input.name{height:32px;font-size:15px;}
 
-  /* Dock: eine Zeile — zurück, Abspielen, vor; Zeit und Takt; Tempo. Die Zeitleiste ist die Liste darüber. */
-  .dock{gap:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom)) 4px;}
+  /* Dock: der Streifen der ganzen Choreo (js/phone.js, #2202), darunter eine Zeile — zurück, Abspielen,
+     vor; Zeit und Takt; neues Bild; Tempo. Die Zeitleiste im Einzelnen ist die Liste darüber. */
+  .dock{gap:0;padding:0 8px 4px 4px;}
   .scrub,.scrub.synced{display:none;}
-  .dock-bar{gap:4px;min-height:56px;}
+  .phone-scrub{display:block;position:relative;flex:none;height:var(--ph-strip);margin:0 2px 0 10px;touch-action:none;cursor:pointer;outline:none;}
+  .phone-scrub::before{content:"";position:absolute;left:-10px;right:-4px;top:calc((var(--ph-strip) - 44px) / 2);bottom:calc((var(--ph-strip) - 44px) / 2);} /* 44px zum Treffen */
+  .phone-scrub:focus-visible{border-radius:var(--radius);box-shadow:0 0 0 2px var(--accent);}
+  .ps-track,.ps-fill{position:absolute;inset:0;pointer-events:none;}
+  .ps-fill{clip-path:inset(0 calc(100% - var(--p,0%)) 0 0);} /* der gespielte Teil */
+  .phone-scrub i{position:absolute;top:calc(50% - 3px);height:6px;border-radius:3px;background:var(--line-strong);}
+  .ps-fill i{background:var(--accent);}
+  .phone-scrub b{position:absolute;top:calc(50% + 6px);width:1px;height:4px;background:var(--line-strong);}
+  .ps-knob{position:absolute;top:calc(50% - 7px);left:var(--p,0%);width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--panel);pointer-events:none;}
+  .dock-bar{gap:4px;min-height:var(--ph-row);}
   .transport{gap:0;}
+  .dock .btn-icon{width:44px;height:44px;}
   .dock .btn-play{width:48px;height:48px;}
   .dock .icon-play{border-top-width:8px;border-bottom-width:8px;border-left-width:13px;margin-left:4px;}
   .dock .icon-pause i{width:4px;height:15px;}
@@ -1323,7 +1383,7 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
   .dock{position:relative;}
   .dock-add{flex:none;border:1px dashed var(--line-strong);color:var(--ink-2);}
   .dock-add:active{border-color:var(--accent);color:var(--accent-ink);background:var(--accent-wash);}
-  .tempo-chip{height:40px;min-width:64px;padding:0 10px;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;}
+  .tempo-chip{height:44px;min-width:64px;padding:0 10px;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;}
   .tempo-chip[aria-expanded="true"]{border-color:var(--accent);background:var(--accent-wash);color:var(--accent-ink);}
   .tempo-control{display:none;}
   .tempo-control.open{
@@ -1346,13 +1406,20 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
   .ws-head{padding:0 10px;}
   .song-line .music-preroll{margin-left:0;}
   .ws-musik .view{width:calc(100% - 16px);margin:8px auto 16px;}
-  .sub-tabs{mask-image:linear-gradient(to right,var(--ink) calc(100% - 28px),transparent);}
+  /* Die drei Unterseiten nebeneinander, lange Namen brechen um — nichts scrollt seitlich */
+  .sub-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;height:auto;min-height:52px;margin:0;overflow:visible;}
+  .sub-tab{justify-content:center;gap:6px;padding:6px 4px 8px;white-space:normal;line-height:1.2;text-align:left;}
+  .sub-tab b{flex:none;}
   .ws-teilen{padding:8px;gap:8px;}
   .ws-einstellungen{padding:8px;}
 }
+/* Kleine Handys (375 × 667): ein engerer Rahmen, damit Bühne, gut drei Zeilen Ablauf und das Dock passen */
 @media (max-width:899.98px) and (orientation:portrait) and (max-height:700px){
-  .stage-wrap{height:min(34dvh,100vw);}
+  :root{--ph-head:48px;--ph-strip:26px;--ph-row:50px;--ph-tabs:50px;--ablauf-min:200px;}
   .filmstrip-area{--now:84px;}
+  .dock .btn-play{width:44px;height:44px;}
+  .ws-tab{gap:1px;font-size:11px;}
+  .ws-tab .ws-ico{width:20px;height:20px;padding:2px 16px;}
   @container (max-height:280px){ .grid-label{display:none;} }
 }
 @media (max-width:420px){
