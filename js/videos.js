@@ -51,6 +51,14 @@
     if(msg && isError) videoStatus.scrollIntoView({block: 'nearest'});
   }
   function localVideosKey(){ return 'videos:' + state.localId; }
+  // The demo's local videos go along when it becomes a choreo of the account under a new localId
+  // (adoptCurrent, js/share.js); moveLocalVideosToShare uploads them from there.
+  function renameLocalVideos(fromId, toId){
+    if(fromId === toId) return Promise.resolve();
+    return idbGet('videos:' + fromId).then(function(list){
+      if(list) return idbPut('videos:' + toId, list).then(function(){ return idbDelete('videos:' + fromId); });
+    });
+  }
   function videoResponse(res){
     return res.json().catch(function(){ return {}; }).then(function(data){
       if(!res.ok) throw Object.assign(new Error(data.error || 'HTTP ' + res.status), {status: res.status});

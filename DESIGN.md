@@ -227,7 +227,7 @@ A neutral grey shell with one working blue, two structural hues and a palette of
 - **Selection Blue** (`selection-blue`): the system's one live colour. Selected dancers' rings, the playhead and its cap, the phone's Jetzt line and its pointer, the focus ring, the rubber-band selection, the active Bild's wash, checked tool chips, checkbox and slider accents, alignment guides in the video layout editor. Identical in both themes.
 - **Fill Blue** (`primary`, hover `primary-hover`): the deeper blue that sits behind white text, because Selection Blue is too light to carry white type. Primary buttons, the play button (32px on desktop, 48px in the phone dock), the active Bild flag on the timeline, the current step badge on the Musik page. Identical in both themes so white text stays at 5:1.
 - **Link Blue** (`link-blue`): blue text on light ground (active Bild index and mark, the now bar's number, a checked tool chip's label and icon, the open tempo chip, links). Lifts to #5cb8ff in dark.
-- **Selection Wash** (rgba(13,153,255,.12); .2 in dark): background of selected rows, the active Bild row, pressed toggles and checked tool chips, the open tempo chip, the played part of the timeline.
+- **Selection Wash** (rgba(13,153,255,.12); .2 in dark): background of selected rows, the active Bild row, pressed toggles and checked tool chips, the open tempo chip, the played part of the timeline, the demo banner.
 - **Now-Row Tint** (Selection Blue at 7% via color-mix): the faint band behind the bar that sits on the Jetzt line in the phone Ablauf. Lighter than the Selection Wash on purpose: it says "heard now", not "selected".
 
 ### Secondary
@@ -292,7 +292,7 @@ Spacing runs on a 2px base with 4, 6, 8, 10, 12 and 16 as the common steps: 8px 
 ### Phone
 Applies at max-width 899.98px in portrait, or anything under 600px. Touch targets are 44px. The column, top to bottom:
 
-1. **Header** (52px plus the top safe area, one row; 48px on phones under 700px tall): the choreo name (16px, 600), Rückgängig, Wiederholen and one "Werkzeuge" button that counts the tools switched on. It opens a bottom sheet: tiles for Tänzer, Wege, Abstände prüfen, Weg zeichnen, Notiz, Videos, Vorlage and Bedienung (toggles stay open and show their state), then rows for Verlauf, Choreos and Konto.
+1. **Header** (52px plus the top safe area, one row; 48px on phones under 700px tall): the choreo name (16px, 600), Rückgängig, Wiederholen and one "Werkzeuge" button that counts the tools switched on. It opens a bottom sheet: tiles for Tänzer, Wege, Abstände prüfen, Weg zeichnen, Notiz, Videos, Vorlage and Bedienung (toggles stay open and show their state), then rows for Verlauf and Konto.
 2. **Context row**: only while it has something to say (Vorlage rotation, Weg zeichnen mode, a locked Bild); otherwise gone.
 3. **Stage**: whatever the column leaves after the fixed chrome and at least 190px of Ablauf (200px on short phones), capped at min(48dvh, 100vw).
 4. **Selection bar** (52px, only while something is selected): the label, the turn field and a "⋯" button that opens all selection actions as a sheet. It never scrolls sideways.
@@ -372,10 +372,12 @@ Restrained, exact and quiet: controls look like the ones in a professional desig
 ### Navigation
 - **Workspace tabs** (desktop: Choreo · Musik · Teilen & Export) sit in the header: 13px medium Muted Ink, the current tab in Ink semibold with a 2px Ink underline at the header's bottom edge. Musik sub-tabs follow the same pattern, with numbered circle badges; on the phone the three share the width in equal columns and wrap their text instead of scrolling.
 - **Tab bar** (phone): the four pages fixed at the bottom, 12px labels in Muted Ink under 22px icons; the current page in Ink semibold with its icon on a Field Grey pill. A Musik warning adds the 6px Danger Red dot to its icon.
-- **Werkzeuge sheet** (phone): a bottom sheet with four columns of 76px tiles (icon over label, Hairline, 8px corners; switched-on tools in Selection Wash with a Selection Blue border), then 56px rows with a caption for Verlauf, Choreos and Konto. Escape, the close button and the scrim close it and focus returns to the Werkzeuge button.
+- **Werkzeuge sheet** (phone): a bottom sheet with four columns of 76px tiles (icon over label, Hairline, 8px corners; switched-on tools in Selection Wash with a Selection Blue border), then 56px rows with a caption for Verlauf and Konto. Escape, the close button and the scrim close it and focus returns to the Werkzeuge button.
 - **Phone menus:** at least 15rem wide, 4px padding, Panel White, 1px Hairline, 8px corners, Phone Menu shadow; rows 44px, 15px medium Secondary Ink, left-aligned; pressed or focused rows turn Hover Grey with Ink. Opening one closes the others; Escape and an outside tap close it.
 - **Segmented control** (desktop Bilder | Tänzer): a Field Grey track with 2px padding; the selected segment becomes a white chip with a hairline ring. Hidden on the phone, where the Tänzer tile opens the dancer sheet.
 - **Project menu** (desktop): a floating 248px panel of 32px rows with muted icons and hairline separators.
+- **Konto** (desktop: the person icon in the header; phone: Werkzeuge › Konto): the one place for choreos. Signed in it offers to take the demo over (one primary button), then „Meine Choreos“ with Neue Choreo (empty), Kopie dieser Choreo and Aus Datei as ghost buttons above the list; choreos that live only in this browser follow under „Nur auf diesem Gerät“ with „Ins Konto übernehmen“ and a delete square. There is no folder icon any more.
+- **Demo banner** (no link, no share): a full-width strip above the header in Selection Wash with Ink text, 12px medium, at least 30px tall, and a 22px Fill Blue button („Anmelden“, signed in „Übernehmen …“) that opens Konto; on the phone the text stays on one line and truncates. Calm on purpose: trying the app out is not a warning.
 
 ### Cards / Containers
 - **View cards** on the Musik and Teilen & Export pages: Panel White, 1px Hairline, 8px corners, 44px header, 16px body padding (12px on phone), no shadow.

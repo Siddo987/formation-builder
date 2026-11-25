@@ -479,6 +479,20 @@
     histDbPut(histKey, {entries: histEntries, pointer: histPointer});
   }
 
+  // A deleted project's Verlauf goes with it: the demo keeps its localId (js/state.js DEMO_ID), so its
+  // old steps would otherwise come back with the next demo.
+  function forgetHistory(localId){ histDbPut('proj:' + localId, null); }
+  // „Choreo löschen“ (js/export.js): the Verlauf starts over, undo can't bring the deleted one back.
+  function resetHistory(){
+    clearTimeout(histCaptureTimer); histCaptureTimer = null;
+    histKey = historyKeyFor(state);
+    histEntries = [{ts: Date.now(), author: currentAuthor(), snapshot: serializableState(state), view: histSelection(), summary: 'Ausgangsstand'}];
+    histPointer = 0;
+    histLoaded = true;
+    histPersist();
+    updateHistoryUI();
+  }
+
   // Loaded at startup; re-run (idempotent per key) when a project binds to / loads from a share id,
   // so the timeline re-files from the local key onto the share key.
   function initHistory(){

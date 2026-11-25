@@ -6,14 +6,15 @@
    opening a ?share=<id> link), every local edit pushes to the server (schedulePushSharedUpdate,
    hooked into saveState() in state.js) and this tab periodically polls for edits made elsewhere
    (pollSharedUpdate) and applies them — so everyone holding the link keeps seeing the current
-   state without anyone generating a new link. Pressing "Teilen" again while already bound just
-   re-shows the existing link instead of creating a second one; "Verknüpfung aufheben" stops the
-   sync without touching the project itself (it keeps editing locally, just unbound).
+   state without anyone generating a new link. Since #2204 a share is made only for an account:
+   „Neue Choreo“ and taking over the demo (js/state.js DEMO_ID) create it (createShare); the
+   Teilen page then just shows its links.
 */
 
 var shareBackdrop = document.getElementById('shareBackdrop');
 var shareCloseBtn = document.getElementById('shareCloseBtn');
 var shareIntroEl = document.getElementById('shareIntro');
+var shareIntroText = document.getElementById('shareIntroText');
 var shareCreateBtn = document.getElementById('shareCreateBtn');
 var shareProgressEl = document.getElementById('shareProgress');
 var shareProgressFillEl = document.getElementById('shareProgressFill');
@@ -23,7 +24,6 @@ var shareLinkInput = document.getElementById('shareLinkInput');
 var shareCopyBtn = document.getElementById('shareCopyBtn');
 var shareCopiedHint = document.getElementById('shareCopiedHint');
 var shareErrorTextEl = document.getElementById('shareErrorText');
-var shareUnlinkBtn = document.getElementById('shareUnlinkBtn');
 var shareEditLinkField = document.getElementById('shareEditLinkField');
 var shareEditLinkInput = document.getElementById('shareEditLinkInput');
 var shareEditCopyBtn = document.getElementById('shareEditCopyBtn');
@@ -72,15 +72,16 @@ function uploadMediaInChunks(blob, label, onProgress){
   return sendNext();
 }
 
-// Attaches state.logo/state.song to formData, either directly (small enough) or by chunk-uploading
-// first and leaving a `<kind>_upload_id` + `<kind>_filename` reference for the server to resolve
-// (see _media.php's share_resolve_incoming()). Returns a Promise that resolves once formData is
-// ready to send; onProgress(label, percent), if given, reports chunk-upload progress only (the
-// direct case is small enough that the caller's own xhr upload-progress event covers it).
-function attachShareMedia(formData, usedBytes, onProgress){
+// Attaches the logo/song of src (default: state) to formData, either directly (small enough) or by
+// chunk-uploading first and leaving a `<kind>_upload_id` + `<kind>_filename` reference for the
+// server to resolve (see _media.php's share_resolve_incoming()). Returns a Promise that resolves once
+// formData is ready to send; onProgress(label, percent), if given, reports chunk-upload progress only
+// (the direct case is small enough that the caller's own xhr upload-progress event covers it).
+function attachShareMedia(formData, usedBytes, onProgress, src){
   var items = [];
-  if(state.logo && state.logo.blob) items.push({kind:'logo', label:'Logo', media: state.logo});
-  if(state.song && state.song.blob) items.push({kind:'song', label:'Lied', media: state.song});
+  src = src || state;
+  if(src.logo && src.logo.blob) items.push({kind:'logo', label:'Logo', media: src.logo});
+  if(src.song && src.song.blob) items.push({kind:'song', label:'Lied', media: src.song});
 
   var chain = Promise.resolve();
   items.forEach(function(item){
@@ -134,6 +135,22 @@ function applyShareReadonlyUi(){
   document.body.classList.toggle('share-no-delete', shareLacks('delete'));
   document.body.classList.toggle('share-no-media', shareLacks('media'));
   projectNameInput.readOnly = ro || shareLacks('rename');
+  applyDemoUi();
+}
+
+/* ---------- Demo (#2204) ----------
+   Without a link the tab is the demo (js/state.js DEMO_ID): edited and kept only in this browser,
+   nothing goes to the server. The banner says so and leads to Konto, where it becomes a choreo of the
+   account. A copy whose share is gone (deleted, link switched off) is in the same spot. */
+var demoBanner = document.getElementById('demoBanner');
+var shareLinkPending = /[?&]share=/.test(location.search); // no demo banner flashing while a link loads
+function applyDemoUi(){
+  var unbound = !state.sharedId;
+  demoBanner.hidden = !unbound || shareLinkPending;
+  document.getElementById('demoBannerText').textContent = (state.localId === DEMO_ID ? 'Demo' : 'Nur auf diesem Gerät') + ' – '
+    + (accountName ? 'noch nicht in deinem Konto' : 'zum Speichern und Teilen anmelden');
+  document.getElementById('demoBannerBtn').textContent = accountName ? 'Übernehmen …' : 'Anmelden';
+  if(unbound && !shareBackdrop.hidden) resetShareModal();
 }
 
 function showShareLink(id){
@@ -165,6 +182,11 @@ function resetShareModal(){
     shareProgressEl.hidden = true;
     shareResultEl.hidden = true;
     shareOwnerSection.hidden = true;
+    var what = state.localId === DEMO_ID ? 'Die Demo' : 'Diese Choreo';
+    shareIntroText.textContent = accountName
+      ? what + ' liegt bisher nur in diesem Browser. Übernimm sie als Choreo in dein Konto, dann bekommt sie einen Link zum Ansehen und einen zum Bearbeiten.'
+      : what + ' liegt nur in diesem Browser. Zum Teilen melde dich an und übernimm sie als Choreo – dann bekommt sie einen Link zum Ansehen und einen zum Bearbeiten.';
+    shareCreateBtn.textContent = accountName ? 'Als Choreo übernehmen' : 'Anmelden';
   }
 }
 function openShareModal(){ resetShareModal(); shareBackdrop.hidden = false; refreshShareAccount(); }
@@ -175,78 +197,88 @@ shareBackdrop.addEventListener('click', function(e){ if(e.target === shareBackdr
 
 function showShareError(message){
   shareProgressEl.hidden = true;
+  shareIntroEl.hidden = !!state.sharedId; // its button tries again
   shareErrorTextEl.hidden = false;
   shareErrorTextEl.textContent = message;
 }
 
+// Uploads src (a project like `state`, logo/song as blobs) as a new choreo of the signed-in account —
+// api/share/create.php refuses without one — and resolves to {id, edit_token, rev}.
+// onProgress(text, percent) follows the upload; a failure rejects with a German message.
+function createShare(src, onProgress){
+  onProgress = onProgress || function(){};
+  var payloadStr = JSON.stringify(buildProjectHeader(
+    src,
+    src.logo ? {name:src.logo.name, mime:src.logo.mime, opacity:src.logo.opacity||18} : null,
+    src.song ? {name:src.song.name, mime:src.song.mime} : null
+  ));
+  var formData = new FormData();
+  formData.append('payload', payloadStr);
+  onProgress('Wird hochgeladen…', 0);
+  return attachShareMedia(formData, payloadStr.length, function(label, pct){
+    onProgress('Wird hochgeladen… ' + label + ' ' + pct + '%', pct);
+  }, src).then(null, function(){
+    throw new Error('Lied oder Logo ließen sich nicht hochladen. Bitte erneut versuchen.');
+  }).then(function(){
+    return new Promise(function(resolve, reject){
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', 'api/share/create.php');
+      xhr.timeout = 45000; // never leave the user staring at "Wird hochgeladen…" forever
+      xhr.upload.addEventListener('progress', function(e){
+        if(e.lengthComputable){ var pct = Math.round((e.loaded/e.total)*100); onProgress('Wird hochgeladen… ' + pct + '%', pct); }
+      });
+      xhr.addEventListener('load', function(){
+        var data = null;
+        try{ data = JSON.parse(xhr.responseText); }catch(e){}
+        if(xhr.status >= 200 && xhr.status < 300 && data && data.id) resolve(data);
+        else if(xhr.status === 413) reject(new Error('Die Choreo ist zu groß. Meist liegt es am Lied — ohne Lied versuchen, oder das Server-Limit (SHARE_MAX_BYTES) erhöhen.'));
+        else reject(new Error((data && data.error) ? data.error : 'Die Choreo konnte nicht angelegt werden.'));
+      });
+      xhr.addEventListener('error', function(){ reject(new Error('Die Choreo konnte nicht angelegt werden (Netzwerkfehler).')); });
+      xhr.addEventListener('timeout', function(){ reject(new Error('Zeitüberschreitung beim Hochladen — bitte erneut versuchen.')); });
+      xhr.send(formData);
+    });
+  });
+}
+
+// The demo (or a copy whose share is gone) becomes a choreo of the account right here in this tab:
+// uploaded with logo and song, then bound like an opened edit link; its local videos follow.
+function adoptCurrent(onProgress){
+  saveStateDebounced.flush();
+  return createShare(state, onProgress).then(function(data){
+    var fromId = state.localId;
+    state.sharedId = data.id;
+    state.shareEditToken = data.edit_token || null;
+    state.shareReadOnly = false;
+    if(fromId === DEMO_ID){
+      // The demo starts over next time; what was in it is the new choreo, under an id of its own.
+      state.localId = uid('proj');
+      forgetLocalProject(DEMO_ID);
+      syncBlobsToIdb();
+    }
+    lastKnownRev = data.rev || null;
+    lastPushedLogoRef = state.logo;
+    lastPushedSongRef = state.song;
+    suppressSharePush = true;
+    saveState(); // persists the binding locally — the server already has this exact payload
+    suppressSharePush = false;
+    applyShareReadonlyUi();
+    startSharePolling();        // first poll bootstraps shareBaseCommit from the graph head
+    if(typeof initHistory === 'function') initHistory(); // re-file the Verlauf under the share id
+    if(typeof moveLocalVideosToShare === 'function') renameLocalVideos(fromId, state.localId).then(moveLocalVideosToShare); // js/videos.js
+  });
+}
+
 shareCreateBtn.addEventListener('click', function(){
   if(state.sharedId){ showShareLink(state.sharedId); return; } // already bound — nothing to create
+  if(!accountName){ openAccount(); return; }
   shareIntroEl.hidden = true;
   shareErrorTextEl.hidden = true;
   shareProgressEl.hidden = false;
-  shareProgressFillEl.style.width = '0%';
-  shareProgressTextEl.textContent = 'Wird hochgeladen…';
-
-  var header = buildProjectHeader(
-    state,
-    state.logo ? {name:state.logo.name, mime:state.logo.mime, opacity:state.logo.opacity||18} : null,
-    state.song ? {name:state.song.name, mime:state.song.mime} : null
-  );
-  var payloadStr = JSON.stringify(header);
-  var formData = new FormData();
-  formData.append('payload', payloadStr);
-
-  attachShareMedia(formData, payloadStr.length, function(label, pct){
+  adoptCurrent(function(text, pct){
     shareProgressFillEl.style.width = pct + '%';
-    shareProgressTextEl.textContent = 'Wird hochgeladen… ' + label + ' ' + pct + '%';
-  }).then(function(){
-    shareProgressFillEl.style.width = '0%';
-    shareProgressTextEl.textContent = 'Wird hochgeladen…';
-
-    var xhr = new XMLHttpRequest();
-    xhr.open('POST', 'api/share/create.php');
-    xhr.timeout = 45000; // never leave the user staring at "Wird hochgeladen…" forever
-    xhr.upload.addEventListener('progress', function(e){
-      if(e.lengthComputable){
-        var pct = Math.round((e.loaded/e.total)*100);
-        shareProgressFillEl.style.width = pct + '%';
-        shareProgressTextEl.textContent = 'Wird hochgeladen… ' + pct + '%';
-      }
-    });
-    xhr.addEventListener('load', function(){
-      var data = null;
-      try{ data = JSON.parse(xhr.responseText); }catch(e){}
-      if(xhr.status >= 200 && xhr.status < 300 && data && data.id){
-        state.sharedId = data.id;
-        state.shareEditToken = data.edit_token || null;
-        state.shareReadOnly = false;   // wer den Link erstellt, darf bearbeiten
-        applyShareReadonlyUi();
-        lastKnownRev = data.rev || null;
-        lastPushedLogoRef = state.logo;
-        lastPushedSongRef = state.song;
-        suppressSharePush = true;
-        saveState(); // persists the binding locally — server already has this exact payload, see suppressSharePush
-        suppressSharePush = false;
-        startSharePolling();        // first poll bootstraps shareBaseCommit from the graph head
-        if(typeof initHistory === 'function') initHistory(); // re-file the Verlauf under the share id
-        showShareLink(data.id);
-        if(typeof moveLocalVideosToShare === 'function') moveLocalVideosToShare(); // js/videos.js
-      }else if(xhr.status === 413){
-        showShareError('Das Projekt ist zu groß zum Teilen. Meist liegt es am Lied — ohne Lied teilen, oder das Server-Limit (SHARE_MAX_BYTES) erhöhen.');
-      }else{
-        showShareError((data && data.error) ? data.error : 'Der Link konnte nicht erstellt werden.');
-      }
-    });
-    xhr.addEventListener('error', function(){
-      showShareError('Der Link konnte nicht erstellt werden (Netzwerkfehler).');
-    });
-    xhr.addEventListener('timeout', function(){
-      showShareError('Zeitüberschreitung beim Hochladen — bitte erneut versuchen.');
-    });
-    xhr.send(formData);
-  }).catch(function(){
-    showShareError('Der Link konnte nicht erstellt werden (Medien-Upload fehlgeschlagen). Bitte erneut versuchen.');
-  });
+    shareProgressTextEl.textContent = text;
+  }).then(function(){ showShareLink(state.sharedId); }, function(err){ showShareError(err.message); });
 });
 
 function copyLinkFrom(inputEl){
@@ -265,19 +297,6 @@ function copyLinkFrom(inputEl){
 }
 shareCopyBtn.addEventListener('click', function(){ copyLinkFrom(shareLinkInput); });
 shareEditCopyBtn.addEventListener('click', function(){ copyLinkFrom(shareEditLinkInput); });
-
-shareUnlinkBtn.addEventListener('click', function(){
-  confirmDelete('Verknüpfung aufheben?', function(){
-    state.sharedId = null;
-    state.shareEditToken = null;
-    state.shareReadOnly = false;
-    clearPushFailure();
-    stopSharePolling();
-    applyShareReadonlyUi();
-    saveState();
-    resetShareModal();
-  }, shareUnlinkBtn, 'Aufheben');
-});
 
 /* ---------- Besitz & Rechte (#2104) ----------
    Without an account nothing changes: nobody owns the choreo, the edit link may do everything. Signed
@@ -303,6 +322,7 @@ var accountName = null; // signed in on this device (api/account/me.php), null i
 function setAccountName(name){
   accountName = name || null;
   if(typeof syncHistoryAuthor === 'function') syncHistoryAuthor();
+  applyDemoUi();
 }
 var SHARE_RIGHTS_ALL = ['edit', 'rename', 'delete', 'media', 'videos'];
 var SHARE_RIGHT_LABELS = {edit: 'bearbeiten', rename: 'umbenennen', delete: 'Bilder löschen', media: 'Lied und Logo ändern', videos: 'Videos hochladen und löschen'};
@@ -392,9 +412,11 @@ shareDeleteBtn.addEventListener('click', function(){
   }, shareDeleteBtn, 'Endgültig löschen');
 });
 
-/* ---------- Konto & Choreos (#2184) ----------
-   From the project menu: sign in, and once signed in the account's own shared choreos (open, delete
-   for good), a new password and deleting the account. The rights per choreo stay in the share view. */
+/* ---------- Konto & Choreos (#2184, #2204) ----------
+   The person icon (phone: Werkzeuge › Konto): sign in; signed in, take over the demo, start a new
+   choreo (empty, a copy, from a file), the account's own choreos (open, delete for good), a new
+   password and deleting the account. Choreos that live only in this browser are listed for everyone.
+   The rights per choreo stay in the share view. */
 var accountBackdrop = document.getElementById('accountBackdrop');
 var accountChoreoList = document.getElementById('accountChoreoList');
 var accountNameInput = document.getElementById('accountNameInput'), accountPwInput = document.getElementById('accountPwInput');
@@ -405,14 +427,22 @@ function accountMsg(err, note){
   n.hidden = !note; n.textContent = note || '';
 }
 function renderAccount(){
+  var unbound = !state.sharedId, what = state.localId === DEMO_ID ? 'Die Demo' : 'Diese Choreo';
   document.getElementById('accountLoginSection').hidden = !!accountName;
   document.getElementById('accountSignedIn').hidden = !accountName;
+  document.getElementById('accountManage').hidden = !accountName;
   document.getElementById('accountUserName').textContent = accountName || '';
+  // Right after signing in on the demo: one click keeps it as a choreo of the account.
+  document.getElementById('accountAdoptSection').hidden = !accountName || !unbound;
+  document.getElementById('accountAdoptTitle').textContent = state.localId === DEMO_ID ? 'Demo übernehmen' : 'Diese Choreo übernehmen';
+  document.getElementById('accountAdoptHint').textContent = what + ' liegt bisher nur in diesem Browser. Als Choreo in deinem Konto wird sie gespeichert, du findest sie auf jedem Gerät wieder und kannst sie teilen.';
+  document.getElementById('newCopyBtn').hidden = unbound;
+  renderLocalProjects();
   accountChoreoList.innerHTML = '';
   if(!accountName) return;
   fetch('api/account/choreos.php').then(function(r){ return r.ok ? r.json() : {choreos: []}; }).then(function(data){
     accountChoreoList.innerHTML = '';
-    if(!data.choreos.length) accountChoreoList.appendChild(document.createElement('p')).textContent = 'Noch keine.';
+    if(!data.choreos.length){ var none = accountChoreoList.appendChild(document.createElement('p')); none.className = 'settings-hint'; none.textContent = 'Noch keine.'; }
     data.choreos.forEach(function(c){
       var here = c.id === state.sharedId, name = c.name || 'Ohne Namen';
       var row = accountChoreoList.appendChild(document.createElement('div'));
@@ -454,6 +484,104 @@ function openAccount(){
   }).catch(function(){ accountMsg('Keine Verbindung zum Server.'); });
 }
 function closeAccount(){ accountBackdrop.hidden = true; }
+
+// Choreos from before accounts that were never shared live only in this browser (#2204). They stay
+// listed until they are taken into the account or deleted here — never dropped silently.
+function renderLocalProjects(){
+  var list = document.getElementById('accountLocalList');
+  var projects = listLocalProjects().filter(function(p){ return !p.sharedId && p.id !== DEMO_ID && p.id !== state.localId; });
+  document.getElementById('accountLocalSection').hidden = !projects.length;
+  document.getElementById('accountLocalHint').textContent = 'Nie geteilt, deshalb nur in diesem Browser gespeichert. '
+    + (accountName ? 'Übernimm sie ins Konto, dann sind sie gesichert und du kannst sie teilen.' : 'Melde dich an, um sie ins Konto zu übernehmen.');
+  list.innerHTML = '';
+  projects.forEach(function(p){
+    var row = list.appendChild(document.createElement('div'));
+    row.className = 'figure-row';
+    var info = row.appendChild(document.createElement('div'));
+    info.className = 'export-menu-item';
+    info.innerHTML = '<strong></strong><span></span>';
+    info.querySelector('strong').textContent = p.name;
+    info.querySelector('span').textContent = (p.savedAt ? 'geändert ' + relTimeStr(new Date(p.savedAt).toISOString()) + ' · ' : '') + p.bilder + (p.bilder === 1 ? ' Bild' : ' Bilder');
+    if(accountName){
+      var take = row.appendChild(document.createElement('button'));
+      take.type = 'button';
+      take.className = 'btn-ghost account-create';
+      take.textContent = 'Ins Konto übernehmen';
+      take.addEventListener('click', function(){ adoptLocalProject(p.id, p.name); });
+    }
+    var del = row.appendChild(document.createElement('button'));
+    del.type = 'button';
+    del.className = 'figure-delete';
+    del.appendChild(svgIcon('x', 16));
+    del.setAttribute('aria-label', '„' + p.name + '“ von diesem Gerät löschen');
+    del.title = 'Löschen';
+    del.addEventListener('click', function(){
+      confirmDelete('„' + p.name + '“ löschen?', function(){ forgetLocalProject(p.id); renderLocalProjects(); }, del, 'Löschen',
+        'Sie liegt nur in diesem Browser – danach ist sie weg, samt Lied und Logo.');
+    });
+  });
+}
+// While a choreo is being created, a second click mustn't create it twice.
+function accountBusy(on){
+  Array.prototype.forEach.call(accountBackdrop.querySelectorAll('.account-create'), function(b){ b.disabled = on; });
+}
+function accountProgress(text){ accountMsg('', text); }
+
+// „Neue Choreo“: created on the server as a choreo of the account, then opened like its edit link.
+function openNewChoreo(src){
+  accountMsg('');
+  accountBusy(true);
+  return createShare(src, accountProgress).then(function(data){
+    saveStateDebounced.flush(); // js/state.js — keep the open one before leaving it
+    location.assign(shareEditUrlFor(data.id, data.edit_token));
+  }, function(err){ accountMsg(err.message); accountBusy(false); });
+}
+function adoptLocalProject(id, name){
+  var src = null;
+  try{ src = parseProject(localStorage.getItem(projectStorageKey(id))); }catch(e){}
+  if(!src){ accountMsg('„' + name + '“ ließ sich nicht lesen.'); return; }
+  accountMsg('');
+  accountBusy(true);
+  Promise.all([idbGet(idbBlobKey('logo', id)), idbGet(idbBlobKey('song', id))]).then(function(rec){
+    src.logo = rec[0] && rec[0].blob ? rec[0] : null;
+    src.song = rec[1] && rec[1].blob ? rec[1] : null;
+    return createShare(src, accountProgress);
+  }).then(function(data){
+    // The copy here stays, from now on as the choreo's copy on this device: nothing is deleted.
+    try{
+      var p = JSON.parse(localStorage.getItem(projectStorageKey(id)));
+      p.sharedId = data.id; p.shareEditToken = data.edit_token; p.shareReadOnly = false;
+      localStorage.setItem(projectStorageKey(id), JSON.stringify(p));
+    }catch(e){}
+    accountMsg('', '„' + name + '“ ist jetzt in deinem Konto.');
+    renderAccount();
+  }, function(err){ accountMsg(err.message); }).then(function(){ accountBusy(false); });
+}
+document.getElementById('accountAdoptBtn').addEventListener('click', function(){
+  accountMsg('');
+  accountBusy(true);
+  adoptCurrent(accountProgress).then(function(){
+    accountMsg('', '„' + state.projectName + '“ ist jetzt in deinem Konto.');
+    renderAccount();
+  }, function(err){ accountMsg(err.message); }).then(function(){ accountBusy(false); });
+});
+document.getElementById('newEmptyBtn').addEventListener('click', function(){ openNewChoreo(emptyState()); });
+document.getElementById('newCopyBtn').addEventListener('click', function(){
+  openNewChoreo(Object.assign({}, state, {projectName: forkName(state.projectName)}));
+});
+// A .stg/.auf file: signed in a new choreo of the account; signed out it goes into the demo instead.
+['openFileBtn', 'demoFileBtn'].forEach(function(id){ document.getElementById(id).addEventListener('click', function(){ importInput.click(); }); });
+importInput.addEventListener('change', function(e){
+  var file = e.target.files[0];
+  e.target.value = '';
+  if(!file) return;
+  readProjectFile(file).then(function(parsed){ // js/export.js
+    if(accountName) return openNewChoreo(parsed);
+    parsed.localId = DEMO_ID;
+    closeAccount();
+    applyImportedState(parsed);
+  }).catch(function(){ accountMsg('Die Datei ließ sich nicht lesen (kein gültiges .stg/.auf-Format).'); });
+});
 // After signing in or out here, the share view's Besitz & Rechte follows.
 function accountChanged(name, note){
   setAccountName(name);
@@ -493,8 +621,22 @@ accountDeleteBtn.addEventListener('click', function(){
     }, function(err){ accountMsg(err.message); });
   }, accountDeleteBtn, 'Konto löschen', 'Deine Choreos bleiben über ihre Links erreichbar, gehören dann aber niemandem mehr: wer den Bearbeiten-Link hat, darf wieder alles. Sollen sie weg, lösch sie vorher oben unter „Meine Choreos“.');
 });
+document.getElementById('demoBannerBtn').addEventListener('click', openAccount);
+applyDemoUi();
+
 // Known from the start, not only once a dialog asked: it names the author of every change (#2203).
-fetch('api/account/me.php').then(function(r){ return r.json(); }).then(function(me){ setAccountName(me.username); }).catch(function(){});
+var accountKnown = fetch('api/account/me.php').then(function(r){ return r.json(); }).then(function(me){ setAccountName(me.username); }).catch(function(){});
+// Opening the app signed in without a link brings the account's choreos up first; choreos that live
+// only in this browser are pointed out once per device, signed in or not (#2204).
+var LOCAL_NOTICE_KEY = 'aufstellung-local-noticed';
+accountKnown.then(function(){
+  if(state.sharedId || shareLinkPending) return;
+  var noticed = true;
+  try{ noticed = !!localStorage.getItem(LOCAL_NOTICE_KEY); }catch(e){}
+  var local = !noticed && listLocalProjects().some(function(p){ return !p.sharedId && p.id !== DEMO_ID; });
+  if(local) try{ localStorage.setItem(LOCAL_NOTICE_KEY, '1'); }catch(e){}
+  if(accountName || local) openAccount();
+});
 
 /* ---------- syncing a bound share as a commit graph -------------------------------------------
    Every edit that reaches the server is a commit (api/share/commit.php) on top of the head. If
@@ -1178,10 +1320,14 @@ function loadSharedProjectFromUrl(){
       startSharePolling();          // first poll bootstraps shareBaseCommit from the graph head
       if(typeof initHistory === 'function') initHistory();
       askWhoHasTabProject();        // the reused local copy may already be open in another tab
+      shareLinkPending = false;
+      applyDemoUi();
     })
     .catch(function(err){
       console.error('Konnte geteilten Link nicht laden:', err);
       showImportError(err.fromServer ? err.message : null);
+      shareLinkPending = false;
+      applyDemoUi();              // the tab stays on what it had: mostly the demo
       if(typeof initHistory === 'function') initHistory();
     });
 }

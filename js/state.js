@@ -881,6 +881,11 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
   var TAB_PROJECT_KEY = 'aufstellung-tab-project';
   var PROJECT_INDEX_KEY = 'aufstellung-projects'; // localIds, most recently saved first
   var MAX_LOCAL_PROJECTS = 12;
+  // Without a link (and without an account) the app is the demo (#2204): a choreo to try out that
+  // lives only in this browser, always under this localId. Everything else that is edited is a
+  // share — a choreo of an account, or one opened through its link.
+  var DEMO_ID = 'demo';
+  function demoState(){ var s = defaultState(); s.localId = DEMO_ID; return s; }
   function projectStorageKey(id){ return STORAGE_KEY + ':' + id; }
   // Each history entry keeps the project it showed (history.state.project), so Back/Forward bring
   // that one back instead of whichever this tab opened last (#2268).
@@ -890,30 +895,50 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
   }
   var tabSavedAt = 0; // savedAt of the save this page last read or wrote — see the pageshow check below
 
+  // This tab's project: the one its history entry showed, else the one it had open, else the latest
+  // save. A project that was never shared (from before accounts) stays saved — Konto lists it under
+  // „Nur auf diesem Gerät“ — but doesn't open any more: then, and with nothing saved, it's the demo.
   function loadState(){
+    var tabId = null, entryId = null, raw = null, parsed;
+    try{ tabId = sessionStorage.getItem(TAB_PROJECT_KEY); }catch(e){}
+    try{ entryId = history.state && history.state.project; }catch(e){}
     try{
-      var tabId = null, openId = null, copyId = null, entryId = null;
-      try{ tabId = sessionStorage.getItem(TAB_PROJECT_KEY); }catch(e){}
-      try{ entryId = history.state && history.state.project; }catch(e){}
-      // ?project=<localId>: the "Öffnen" list (js/export.js) reloads the page into that project;
-      // ?neu: „Neue Choreo“ does, into a fresh one — ?neu=leer an empty one, ?neu=kopie&von=<localId>
-      // a copy of that project under the new localId `id` (its logo/song are already filed there).
-      try{
-        var params = new URLSearchParams(location.search);
-        if(params.has('neu')){
-          if(params.get('neu') === 'leer') return emptyState();
-          if(params.get('neu') !== 'kopie' || !params.get('von')) return defaultState();
-          copyId = params.get('id') || uid('proj');
-        }
-        openId = params.get(copyId ? 'von' : 'project');
-      }catch(e){}
-      var raw = copyId ? localStorage.getItem(projectStorageKey(openId)) : (openId && localStorage.getItem(projectStorageKey(openId))) ||
-        (entryId && localStorage.getItem(projectStorageKey(entryId))) || (tabId && localStorage.getItem(projectStorageKey(tabId))) ||
+      raw = (entryId && localStorage.getItem(projectStorageKey(entryId))) || (tabId && localStorage.getItem(projectStorageKey(tabId))) ||
         localStorage.getItem(STORAGE_KEY);
-      if(!raw) return defaultState();
+    }catch(e){}
+    parsed = parseProject(raw);
+    if(parsed && !parsed.sharedId && parsed.localId !== DEMO_ID) keepLegacyProject(parsed.localId, raw);
+    if(!parsed || !parsed.sharedId){
+      // The demo only ever comes from its own key: the STORAGE_KEY copy may predate a reset.
+      try{ parsed = parseProject(localStorage.getItem(projectStorageKey(DEMO_ID))); }catch(e){ parsed = null; }
+      parsed = parsed || demoState();
+      parsed.localId = DEMO_ID;
+      parsed.sharedId = parsed.shareEditToken = null;
+      parsed.shareReadOnly = false;
+    }
+    tabSavedAt = typeof parsed.savedAt === 'number' ? parsed.savedAt : 0;
+    return parsed;
+  }
+  // A save from before per-tab projects lives only in the STORAGE_KEY copy: file it under its own
+  // key, so Konto lists it and the next save of another project can't overwrite it.
+  function keepLegacyProject(id, raw){
+    try{
+      if(localStorage.getItem(projectStorageKey(id))) return;
+      var p = JSON.parse(raw);
+      p.localId = id; // older saves have none — the next load must find the same id again
+      localStorage.setItem(projectStorageKey(id), JSON.stringify(p));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+    }catch(e){ return; }
+    var index = readProjectIndex();
+    if(index.indexOf(id) === -1) writeProjectIndex(index.concat(id));
+  }
+  // A saved project (localStorage JSON) as a usable state, older saves migrated; null if unusable.
+  // Logo and song are not in it — they come from IndexedDB (hydrateBlobsFromIdb, idbBlobKey).
+  function parseProject(raw){
+    try{
+      if(!raw) return null;
       var parsed = JSON.parse(raw);
-      if(!parsed || !parsed.dancers || !parsed.formations || !parsed.formations.length) return defaultState();
-      tabSavedAt = typeof parsed.savedAt === 'number' ? parsed.savedAt : 0;
+      if(!parsed || !parsed.dancers || !parsed.formations || !parsed.formations.length) return null;
       if(typeof parsed.tempo !== 'number') parsed.tempo = 50;
       if(typeof parsed.activeIndex !== 'number' || parsed.activeIndex >= parsed.formations.length) parsed.activeIndex = 0;
       if(typeof parsed.projectName !== 'string' || !parsed.projectName.trim()) parsed.projectName = 'Meine Formation';
@@ -956,13 +981,6 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
       // bearbeitbar behandeln (der Server lässt Alt-Links mit edit_token IS NULL ohnehin durch).
       parsed.shareReadOnly = parsed.shareReadOnly === true;
       if(typeof parsed.localId !== 'string' || !parsed.localId) parsed.localId = uid('proj');
-      if(copyId){
-        parsed.localId = copyId;
-        parsed.projectName = forkName(parsed.projectName);
-        parsed.sharedId = null;
-        parsed.shareEditToken = null;
-        parsed.shareReadOnly = false;
-      }
       // logo/song blobs are never stored in this localStorage JSON (too large/binary) — they're
       // persisted separately in IndexedDB and hydrated back in via hydrateBlobsFromIdb().
       parsed.logo = null;
@@ -1004,7 +1022,7 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
         f.splitPairs = sanitizeSplitPairs(f.splitPairs);
       });
       return parsed;
-    }catch(e){ return defaultState(); }
+    }catch(e){ return null; }
   }
   // Writes this tab's project to localStorage (its own key plus the STORAGE_KEY copy) and marks it as
   // the one this tab has open. No share push or history entry — saveState() adds those.
@@ -1041,17 +1059,30 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
     var index = readProjectIndex();
     if(index[0] !== id){
       index = [id].concat(index.filter(function(other){ return other !== id; }));
-      while(index.length > MAX_LOCAL_PROJECTS) dropLocalProject(index.pop());
+      while(index.length > MAX_LOCAL_PROJECTS && dropOldestShareCopy(index)){}
       writeProjectIndex(index);
     }
-    // Storage full: give up the oldest other projects one by one until this one fits.
+    // Storage full: give up the oldest copies of shared choreos one by one until this one fits.
     for(;;){
       try{ localStorage.setItem(projectStorageKey(id), json); break; }catch(e){}
-      if(index.length < 2) return;
-      dropLocalProject(index.pop());
+      if(!dropOldestShareCopy(index)) return;
       writeProjectIndex(index);
     }
     try{ localStorage.setItem(STORAGE_KEY, json); }catch(e){}
+  }
+  // Makes room by dropping the oldest copy of a shared choreo (the server keeps it) — never one that
+  // exists only on this device, nor the demo (#2204), nor index[0], the one being saved. False if none.
+  function dropOldestShareCopy(index){
+    for(var i = index.length - 1; i > 0; i--){
+      var raw = null, p = null;
+      try{ raw = localStorage.getItem(projectStorageKey(index[i])); p = JSON.parse(raw); }catch(e){}
+      if(raw === null || (p && p.sharedId)){
+        if(raw !== null) dropLocalProject(index[i]);
+        index.splice(i, 1);
+        return true;
+      }
+    }
+    return false;
   }
   function readProjectIndex(){
     try{
@@ -1069,6 +1100,7 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
   }
   function forgetLocalProject(id){
     dropLocalProject(id);
+    if(typeof forgetHistory === 'function') forgetHistory(id); // js/history.js
     writeProjectIndex(readProjectIndex().filter(function(other){ return other !== id; }));
   }
   // The saved projects as the "Öffnen" list shows them, most recently saved first. savedAt is null
@@ -1261,10 +1293,6 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
         tabChannel.postMessage({type:'released', id:m.id, to:m.from});
       }else if(m.type === 'released' && m.to === tabInstanceId && onTabReleased){
         onTabReleased();
-      }else if(m.type === 'ping' && m.from !== tabInstanceId){
-        tabChannel.postMessage({type:'pong', id:state.localId, to:m.from});
-      }else if(m.type === 'pong' && m.to === tabInstanceId && onOpenTabProject){
-        onOpenTabProject(m.id);
       }
     };
     if(askNow) askWhoHasTabProject();
@@ -1273,12 +1301,6 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
   }
   function askWhoHasTabProject(){
     if(tabChannel && !tabResting) tabChannel.postMessage({type:'who', id:state.localId, from:tabInstanceId});
-  }
-  // Every other open tab answers with the localId it has open; onAnswer runs once per answer.
-  var onOpenTabProject = null;
-  function askOpenTabProjects(onAnswer){
-    onOpenTabProject = onAnswer;
-    if(tabChannel) tabChannel.postMessage({type:'ping', from:tabInstanceId});
   }
   function restTab(text){
     tabResting = true;
@@ -1307,16 +1329,6 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
   });
 
   var state = loadState();
-  // ?project= / ?neu have done their job once loadState() read them; a reload goes by sessionStorage again.
-  (function(){
-    try{
-      var params = new URLSearchParams(location.search);
-      if(!params.has('project') && !params.has('neu')) return;
-      ['project', 'neu', 'von', 'id'].forEach(function(k){ params.delete(k); });
-      var rest = params.toString();
-      history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
-    }catch(e){}
-  })();
   // A save from before per-tab projects, or a brand-new project: file it under this tab right away,
   // so a reload before the first edit still finds it.
   try{ if(!localStorage.getItem(projectStorageKey(state.localId))) writeLocalProject(); }catch(e){}
@@ -1394,10 +1406,8 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
   var tempoInputEl = document.getElementById('tempoInput');
   var tempoUnitEl = document.getElementById('tempoUnit');
   var exportBtn = document.getElementById('exportBtn');
-  var importBtn = document.getElementById('importBtn');
   var importInput = document.getElementById('importInput');
   var importErrorEl = document.getElementById('importError');
-  var newChoreoBtn = document.getElementById('newChoreoBtn');
   var deleteChoreoBtn = document.getElementById('deleteChoreoBtn');
   var projectNameInput = document.getElementById('projectNameInput');
   var videoBackdrop = document.getElementById('videoBackdrop');

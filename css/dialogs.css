@@ -54,7 +54,7 @@
 /* Abschnitte innerhalb einer Ansicht */
 .settings-section{display:flex;flex-direction:column;gap:8px;}
 .settings-section h3{margin:0;font-size:11px;font-weight:600;color:var(--ink);}
-#accountSignedIn:not([hidden]){display:flex;flex-direction:column;gap:18px;} /* zwei Abschnitte im Abstand der modal-body (#2184) */
+#accountSignedIn:not([hidden]){display:flex;flex-direction:column;gap:18px;} /* Abschnitte im Abstand der modal-body (#2184) */
 .settings-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
 .settings-hint{margin:0;font-size:12px;line-height:1.45;color:var(--ink-3);}
 
@@ -149,12 +149,12 @@ label.filename-field{cursor:text;}
 .figure-delete:hover{color:var(--danger);border-color:var(--danger);background:var(--danger-wash);}
 .figure-delete.armed{background:var(--danger);color:var(--panel);border-color:var(--danger);animation:armPulse 1.1s ease-in-out infinite;}
 .figure-delete:disabled{opacity:.4;pointer-events:none;}
-/* Projekt öffnen */
-#openProjectsList .export-menu-item{border:1px solid transparent;}
-#openProjectsList .export-menu-item:disabled{cursor:default;}
-#openProjectsList .export-menu-item:disabled:not(.is-current){opacity:.6;}
-#openProjectsList .export-menu-item.is-current{border-color:var(--accent);background:var(--accent-wash);}
-#openProjectsList .export-menu-item strong{overflow-wrap:anywhere;}
+/* Konto: eigene Choreos und die nur auf diesem Gerät (#2204) */
+#accountChoreoList .export-menu-item:disabled{cursor:default;}
+#accountChoreoList .export-menu-item.is-current{border-color:var(--accent);background:var(--accent-wash);}
+.figures-list .export-menu-item strong{overflow-wrap:anywhere;}
+#accountLocalList .export-menu-item:hover{background:transparent;}
+#accountLocalList .btn-ghost{height:auto;}
 .figure-form{display:flex;flex-direction:column;gap:10px;padding:12px;background:var(--panel-2);border-radius:var(--radius);}
 .figure-form-row{display:flex;flex-direction:column;gap:4px;}
 .figure-form-row > label{font-size:11px;font-weight:600;color:var(--ink-2);}
@@ -164,7 +164,7 @@ label.filename-field{cursor:text;}
 .figure-form-triplet .coord-input{width:66px;}
 .figure-form-partner + .figure-form-partner{border-top:1px solid var(--line);padding-top:10px;}
 
-/* Exportieren und Neue Choreo: Auswahl als Karten */
+/* Exportieren: Auswahl als Karten */
 .export-formats{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
 .export-format{
   position:relative;display:flex;flex-direction:column;gap:2px;
@@ -172,8 +172,6 @@ label.filename-field{cursor:text;}
   transition:background .15s ease-out,border-color .15s ease-out;
 }
 .export-format input{position:absolute;opacity:0;pointer-events:none;}
-.new-choreo-options{display:flex;flex-direction:column;gap:6px;}
-.new-choreo-options .export-format{width:100%;font:inherit;text-align:left;}
 .export-format-head{display:flex;align-items:center;gap:6px;color:var(--ink-2);}
 .export-format strong{font-size:12px;font-weight:600;color:var(--ink);}
 .export-format code{font-family:inherit;font-size:11px;}

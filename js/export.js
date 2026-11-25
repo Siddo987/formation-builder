@@ -592,130 +592,23 @@
 
   function applyImportedState(parsed){ applyState(parsed, {}); }
 
-  // „Öffnen“: a project saved on this device (listLocalProjects() in js/state.js) or a file. Opening
-  // a saved one reloads the page into it (?project=) instead of swapping state in place, so a share
-  // push still pending for the current project can't end up in the other one's link.
-  var openBackdrop = document.getElementById('openBackdrop');
-  var openProjectsList = document.getElementById('openProjectsList');
-  var openElsewhere = {}; // localId -> true once another tab has answered that it has it open
-
-  function openProjectsModal(){
-    openElsewhere = {};
-    renderOpenProjectsList();
-    openBackdrop.hidden = false;
-    askOpenTabProjects(function(id){
-      if(openElsewhere[id] || id === state.localId) return;
-      openElsewhere[id] = true;
-      if(!openBackdrop.hidden) renderOpenProjectsList();
-    });
-  }
-  function closeOpenProjectsModal(){ openBackdrop.hidden = true; }
-
-  function renderOpenProjectsList(){
-    openProjectsList.innerHTML = '';
-    var projects = listLocalProjects();
-    // The open project first, with its in-memory name (a rename may still be in the save debounce).
-    projects.sort(function(a, b){ return (b.id === state.localId) - (a.id === state.localId); });
-    projects.forEach(function(p){
-      var isCurrent = p.id === state.localId;
-      var elsewhere = !isCurrent && openElsewhere[p.id];
-      var name = isCurrent ? (state.projectName.trim() || 'Meine Formation') : p.name;
-      var bilder = isCurrent ? state.formations.length : p.bilder;
-      var meta = [];
-      if(isCurrent) meta.push('Hier geöffnet');
-      else if(elsewhere) meta.push('In einem anderen Tab geöffnet');
-      if(p.savedAt && typeof relTime === 'function') meta.push(relTime(p.savedAt));
-      meta.push(bilder + (bilder === 1 ? ' Bild' : ' Bilder'));
-      if(p.sharedId) meta.push('geteilt');
-
-      var row = document.createElement('div');
-      row.className = 'figure-row';
-      var item = document.createElement('button');
-      item.type = 'button';
-      item.className = 'export-menu-item' + (isCurrent ? ' is-current' : '');
-      item.disabled = isCurrent || elsewhere;
-      item.innerHTML = '<strong></strong><span></span>';
-      item.querySelector('strong').textContent = name;
-      item.querySelector('span').textContent = meta.join(' · ');
-      if(!item.disabled) item.addEventListener('click', function(){ openLocalProject(p.id); });
-      row.appendChild(item);
-
-      if(!isCurrent){
-        var del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'figure-delete';
-        del.disabled = elsewhere;
-        del.appendChild(svgIcon('x', 16));
-        del.setAttribute('aria-label', 'Projekt "' + name + '" von diesem Gerät entfernen');
-        del.title = 'Von diesem Gerät entfernen';
-        armDeleteButton(del, function(){ forgetLocalProject(p.id); renderOpenProjectsList(); });
-        row.appendChild(del);
-      }
-      openProjectsList.appendChild(row);
-    });
-  }
-
-  function openLocalProject(id){
-    saveStateDebounced.flush();
-    writeLocalProject();
-    location.assign(location.pathname + '?project=' + encodeURIComponent(id));
-  }
-
-  importBtn.addEventListener('click', openProjectsModal);
-  document.getElementById('openCloseBtn').addEventListener('click', closeOpenProjectsModal);
-  openBackdrop.addEventListener('click', function(e){ if(e.target === openBackdrop) closeOpenProjectsModal(); });
-  document.getElementById('openFileBtn').addEventListener('click', function(){ closeOpenProjectsModal(); importInput.click(); });
-  importInput.addEventListener('change', function(e){
-    var file = e.target.files[0];
-    if(!file) return;
-    var isStg = file.name.toLowerCase().slice(-4) === '.stg';
-    if(isStg){
-      file.arrayBuffer().then(function(buf){
-        applyImportedState(readStgVideoExtras(buf, parseStg(buf)));
-      }).catch(function(){ showImportError(); });
-    }else{
-      var reader = new FileReader();
-      reader.onload = function(){
-        try{
-          var parsed = parseAuf(reader.result);
-          parsed.projectName = file.name.replace(/\.[^.]+$/, '') || 'Meine Formation';
-          applyImportedState(parsed);
-        }catch(err){ showImportError(); }
-      };
-      reader.onerror = function(){ showImportError(); };
-      reader.readAsText(file);
+  // A .stg/.auf file (Konto › „Aus Datei …“, js/share.js) as a project: resolves to the state it
+  // holds, rejects if it can't be read.
+  function readProjectFile(file){
+    if(file.name.toLowerCase().slice(-4) === '.stg'){
+      return file.arrayBuffer().then(function(buf){ return readStgVideoExtras(buf, parseStg(buf)); });
     }
-    e.target.value = '';
-  });
-
-  // „Neue Choreo“ (#2042): with the sample Bilder, empty, or a copy of this one. The current one
-  // stays saved on this device (the „Öffnen“ list) and the page reloads into the new project
-  // (?neu=…, see loadState()) — not swapped in place, for the same reason as openLocalProject() above.
-  var newChoreoBackdrop = document.getElementById('newChoreoBackdrop');
-  function closeNewChoreoModal(){ newChoreoBackdrop.hidden = true; }
-  newChoreoBtn.addEventListener('click', function(){ closeOpenProjectsModal(); newChoreoBackdrop.hidden = false; });
-  document.getElementById('newChoreoCloseBtn').addEventListener('click', closeNewChoreoModal);
-  newChoreoBackdrop.addEventListener('click', function(e){ if(e.target === newChoreoBackdrop) closeNewChoreoModal(); });
-  Array.prototype.forEach.call(newChoreoBackdrop.querySelectorAll('[data-neu]'), function(btn){
-    btn.addEventListener('click', function(){
-      saveStateDebounced.flush();
-      writeLocalProject();
-      var url = location.pathname + '?neu=' + btn.dataset.neu;
-      if(btn.dataset.neu !== 'kopie'){ location.assign(url); return; }
-      // Logo and song live in IndexedDB per project — file them under the copy's id first.
-      var id = uid('proj'), puts = [];
-      if(state.logo && state.logo.blob) puts.push(idbPut(idbBlobKey('logo', id), { name:state.logo.name, mime:state.logo.mime, blob:state.logo.blob, opacity:state.logo.opacity }));
-      if(state.song && state.song.blob) puts.push(idbPut(idbBlobKey('song', id), { name:state.song.name, mime:state.song.mime, blob:state.song.blob }));
-      Promise.all(puts).then(function(){
-        location.assign(url + '&von=' + encodeURIComponent(state.localId) + '&id=' + encodeURIComponent(id));
-      });
+    return file.text().then(function(text){
+      var parsed = parseAuf(text);
+      parsed.projectName = file.name.replace(/\.[^.]+$/, '') || 'Meine Formation';
+      return parsed;
     });
-  });
+  }
 
   // „Choreo löschen“ wipes the entire project (every Bild, dancer, axis, logo, song — replaced
-  // wholesale by defaultState()) and, unlike the app's other destructive actions, isn't really
-  // undoable: the fresh project gets its own localId, so js/history.js's undo/redo starts a brand
-  // new timeline rather than being able to step back into the one that just got replaced (see historyKeyFor()).
+  // wholesale by a fresh demo) and, unlike the app's other destructive actions, isn't really
+  // undoable: js/history.js's undo/redo starts a brand new timeline (resetHistory) rather than being
+  // able to step back into the one that just got replaced.
   // That's a lot more consequential than the two-click arm-then-confirm pattern used for deleting
   // one dancer or one Bild, so this gets a real modal instead — explicit consequences spelled out,
   // and the confirm button stays disabled until a checkbox acknowledges there's no undoing it.
@@ -744,12 +637,14 @@
     revokeStateBlobs(state);
     stopSharePolling();
     var oldId = state.localId;
-    state = defaultState();
-    // The dialog says the project is deleted, so it must not linger in the „Öffnen“ list either.
+    // Only the demo or a copy whose share is gone gets here (body.shared hides the button): it is
+    // deleted on this device — Konto doesn't list it any more either — and the demo starts over.
     forgetLocalProject(oldId);
+    state = demoState();
     syncBlobsToIdb();
     saveState();
     fullRerender();
+    if(typeof resetHistory === 'function') resetHistory();
   });
 
   /* ---------- video export ---------- */
@@ -786,8 +681,6 @@
   function setExportingUI(active){
     document.body.classList.toggle('exporting', active);
     exportBtn.disabled = active;
-    importBtn.disabled = active;
-    newChoreoBtn.disabled = active;
     deleteChoreoBtn.disabled = active;
     playBtn.disabled = active || state.formations.length < 2;
   }

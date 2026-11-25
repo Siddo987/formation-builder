@@ -31,6 +31,12 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
   <svg class="ico readonly-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>Nur-Ansehen-Link<span class="readonly-more"> — Änderungen anderer erscheinen hier live, deine eigenen werden nicht gespeichert.</span>
 </div>
 
+<!-- Demo (#2204, js/share.js applyDemoUi): ohne Link und ohne Konto, nur in diesem Browser -->
+<div class="demo-banner" id="demoBanner" hidden>
+  <span id="demoBannerText">Demo – zum Speichern und Teilen anmelden</span>
+  <button class="demo-banner-btn" id="demoBannerBtn" type="button">Anmelden</button>
+</div>
+
 <div class="save-error-banner" id="saveErrorBanner" role="alert" hidden>
   <span id="saveErrorText">Speichern fehlgeschlagen.</span>
   <button class="save-error-retry" id="saveErrorRetryBtn" type="button">Jetzt erneut versuchen</button>
@@ -70,9 +76,6 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
       </button>
     </div>
     <div class="tb-group tb-project">
-      <button class="btn-icon" id="importBtn" type="button" aria-haspopup="dialog" aria-label="Choreos: öffnen oder neu anlegen" title="Choreos: öffnen oder neu anlegen">
-        <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
-      </button>
       <button class="btn-icon" id="accountBtn" type="button" aria-haspopup="dialog" aria-label="Konto &amp; Choreos" title="Konto &amp; Choreos">
         <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
       </button>
@@ -483,8 +486,8 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
         </div>
         <div class="modal-body">
           <div class="settings-section" id="shareIntro">
-            <p class="settings-hint">Erstellt einen Link, über den diese Formation (samt Lied und Logo) geöffnet werden kann. Der Link bleibt live: Änderungen, die du oder jemand anders danach vornimmt, sind für alle mit dem Link automatisch sichtbar — niemand muss einen neuen Link erstellen.</p>
-            <button class="btn-primary" id="shareCreateBtn" type="button">Link erstellen</button>
+            <p class="settings-hint" id="shareIntroText">Die Demo liegt nur in diesem Browser. Zum Teilen melde dich an und übernimm sie als Choreo – dann bekommt sie einen Link zum Ansehen und einen zum Bearbeiten.</p>
+            <button class="btn-primary" id="shareCreateBtn" type="button">Anmelden</button>
           </div>
           <div class="settings-section" id="shareProgress" hidden>
             <div class="progress-track"><div class="progress-fill" id="shareProgressFill"></div></div>
@@ -506,9 +509,8 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
             </div>
             <p class="settings-hint" id="shareCopiedHint" hidden>In die Zwischenablage kopiert.</p>
             <p class="settings-hint" id="shareViewOnlyNote" hidden>Du hast diese Formation nur zum Ansehen geöffnet — deine Änderungen werden nicht gespeichert.</p>
-            <p class="settings-hint" id="shareLegacyNote" hidden>Dieser Link wurde früher erstellt — jeder, der ihn öffnet, kann die Formation bearbeiten. Für getrennte Ansehen-/Bearbeiten-Links „Verknüpfung aufheben" und einen neuen Link erstellen.</p>
+            <p class="settings-hint" id="shareLegacyNote" hidden>Dieser Link wurde früher erstellt — jeder, der ihn öffnet, kann die Formation bearbeiten. Übernimmst du die Choreo unten unter „Besitz &amp; Rechte“, bekommt sie einen eigenen Bearbeiten-Link und dieser zeigt sie nur noch an.</p>
             <p class="settings-hint" id="shareLiveHint">Beide Links bleiben live: neue Änderungen sind für alle mit dem jeweiligen Link sofort sichtbar.</p>
-            <button class="btn-ghost danger" id="shareUnlinkBtn" type="button">Verknüpfung aufheben</button>
           </div>
           <section class="settings-section" id="shareOwnerSection" hidden>
             <h3>Besitz &amp; Rechte</h3>
@@ -522,7 +524,7 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
                 <button class="btn-ghost" id="shareLoginBtn" type="button">Anmelden</button>
                 <button class="btn-ghost" id="shareRegisterBtn" type="button">Konto anlegen</button>
               </div>
-              <p class="settings-hint">Ein Konto brauchst du nur, um Rechte festzulegen. Es gibt kein Zurücksetzen per E-Mail – merk dir dein Passwort.</p>
+              <p class="settings-hint">Mit einem Konto übernimmst du die Choreo und legst fest, was ihre Links dürfen. Es gibt kein Zurücksetzen per E-Mail – merk dir dein Passwort.</p>
             </div>
             <button class="btn-ghost" id="shareClaimBtn" type="button" hidden>Choreo übernehmen</button>
             <div id="shareOwnerSettings" hidden>
@@ -782,8 +784,7 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
       <h3 class="tools-sub">Choreo</h3>
       <div class="tools-list">
         <button class="tools-row" type="button" data-proxy="historyBtn"><span>Verlauf<small>Alle Stände und wer was geändert hat</small></span></button>
-        <button class="tools-row" type="button" data-proxy="importBtn"><span>Choreos<small>Andere Choreo öffnen oder neu anlegen</small></span></button>
-        <button class="tools-row" type="button" data-proxy="accountBtn"><span>Konto<small>Anmelden und deine Choreos</small></span></button>
+        <button class="tools-row" type="button" data-proxy="accountBtn"><span>Konto<small>Anmelden, deine Choreos und neue anlegen</small></span></button>
       </div>
     </div>
   </div>
@@ -838,57 +839,7 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
 </div>
 
 
-<div class="modal-backdrop" id="newChoreoBackdrop" hidden>
-  <div class="modal modal-narrow" role="dialog" aria-modal="true" aria-labelledby="newChoreoTitle">
-    <div class="modal-header">
-      <h2 id="newChoreoTitle">Neue Choreo</h2>
-      <button class="modal-close" id="newChoreoCloseBtn" type="button" aria-label="Schließen"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-    </div>
-    <div class="modal-body">
-      <section class="settings-section">
-        <div class="new-choreo-options">
-          <button class="export-format" type="button" data-neu="muster"><span class="export-format-head"><strong>Mit Mustern</strong></span><span>5 Tänzer und die Bilder Startlinie, Kreis und Diagonale</span></button>
-          <button class="export-format" type="button" data-neu="leer"><span class="export-format-head"><strong>Leer</strong></span><span>Ohne Tänzer, mit einem leeren Bild</span></button>
-          <button class="export-format" type="button" data-neu="kopie"><span class="export-format-head"><strong>Kopie der aktuellen</strong></span><span>Alles von dieser Choreo, mit Lied und Logo – aber nicht mit ihrem Teilen-Link verbunden</span></button>
-        </div>
-        <p class="settings-hint">Die aktuelle Choreo bleibt unter „Öffnen“ gespeichert.</p>
-      </section>
-    </div>
-  </div>
-</div>
-
-<div class="modal-backdrop" id="openBackdrop" hidden>
-  <div class="modal modal-narrow" role="dialog" aria-modal="true" aria-labelledby="openTitle">
-    <div class="modal-header">
-      <h2 id="openTitle">Choreos</h2>
-      <button class="modal-close" id="openCloseBtn" type="button" aria-label="Schließen"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-    </div>
-    <div class="modal-body">
-      <section class="settings-section">
-        <div class="settings-row">
-          <button class="btn-ghost" id="newChoreoBtn" type="button" aria-haspopup="dialog">
-            <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6"/><path d="M12 12v6"/><path d="M9 15h6"/></svg>
-            <span>Neue Choreo …</span>
-          </button>
-        </div>
-      </section>
-      <section class="settings-section">
-        <h3>Zuletzt bearbeitet</h3>
-        <div class="figures-list" id="openProjectsList"></div>
-        <p class="settings-hint">Auf diesem Gerät gespeichert, die letzten 12. Geteilte Projekte bleiben zusätzlich über ihren Link erreichbar.</p>
-      </section>
-      <section class="settings-section">
-        <h3>Aus Datei</h3>
-        <div class="settings-row">
-          <button class="btn-ghost" id="openFileBtn" type="button">Datei wählen (.stg/.auf)</button>
-          <input type="file" id="importInput" accept=".stg,.auf" hidden>
-        </div>
-      </section>
-    </div>
-  </div>
-</div>
-
-<!-- Konto & Choreos (#2184): anmelden, die eigenen geteilten Choreos, Passwort und Konto -->
+<!-- Konto & Choreos (#2184, #2204): anmelden, Demo übernehmen, neue Choreos, die eigenen, die nur auf diesem Gerät, Passwort und Konto -->
 <div class="modal-backdrop" id="accountBackdrop" hidden>
   <div class="modal modal-narrow" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
     <div class="modal-header">
@@ -897,7 +848,7 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
     </div>
     <div class="modal-body">
       <section class="settings-section" id="accountLoginSection" hidden>
-        <p class="settings-hint">Mit einem Konto kannst du geteilte Choreos übernehmen, festlegen was ihre Links dürfen, und findest sie hier auf jedem Gerät wieder.</p>
+        <p class="settings-hint">Mit einem Konto legst du eigene Choreos an, teilst sie per Link und findest sie hier auf jedem Gerät wieder. Ohne Konto kannst du die Demo ausprobieren.</p>
         <div class="share-account-fields">
           <input type="text" id="accountNameInput" placeholder="Nutzername" autocomplete="username" maxlength="40" aria-label="Nutzername">
           <input type="password" id="accountPwInput" placeholder="Passwort" autocomplete="current-password" maxlength="200" aria-label="Passwort">
@@ -907,13 +858,32 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
           <button class="btn-ghost" id="accountRegisterBtn" type="button">Konto anlegen</button>
         </div>
         <p class="settings-hint">Es gibt kein Zurücksetzen per E-Mail – merk dir dein Passwort. Was ein Konto speichert, steht im <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a>.</p>
+        <p class="settings-hint">Eine .stg- oder .auf-Datei kannst du auch ohne Konto <button class="btn-link" id="demoFileBtn" type="button">in die Demo laden</button>.</p>
       </section>
       <div id="accountSignedIn" hidden>
+        <section class="settings-section" id="accountAdoptSection" hidden>
+          <h3 id="accountAdoptTitle">Demo übernehmen</h3>
+          <p class="settings-hint" id="accountAdoptHint"></p>
+          <div class="settings-row"><button class="btn-primary account-create" id="accountAdoptBtn" type="button">Als neue Choreo übernehmen</button></div>
+        </section>
         <section class="settings-section">
           <h3>Meine Choreos</h3>
+          <div class="settings-row">
+            <button class="btn-ghost account-create" id="newEmptyBtn" type="button" title="Ohne Tänzer, mit einem leeren Bild">Neue Choreo</button>
+            <button class="btn-ghost account-create" id="newCopyBtn" type="button">Kopie dieser Choreo</button>
+            <button class="btn-ghost account-create" id="openFileBtn" type="button" title="Eine .stg- oder .auf-Datei als neue Choreo">Aus Datei …</button>
+          </div>
           <div class="figures-list" id="accountChoreoList"></div>
-          <p class="settings-hint" id="accountChoreoHint">Geteilte Choreos, die dir gehören. Übernehmen kannst du eine unter Teilen &amp; Export › Besitz &amp; Rechte.</p>
+          <p class="settings-hint" id="accountChoreoHint">Choreos, die dir gehören. Die Choreo von jemand anderem öffnest du über ihren Link.</p>
         </section>
+      </div>
+      <section class="settings-section" id="accountLocalSection" hidden>
+        <h3>Nur auf diesem Gerät</h3>
+        <div class="figures-list" id="accountLocalList"></div>
+        <p class="settings-hint" id="accountLocalHint"></p>
+      </section>
+      <input type="file" id="importInput" accept=".stg,.auf" hidden>
+      <div id="accountManage" hidden>
         <section class="settings-section">
           <h3>Konto</h3>
           <p class="settings-hint">Angemeldet als <strong id="accountUserName"></strong> · <button class="btn-link" id="accountLogoutBtn" type="button">Abmelden</button></p>
@@ -941,8 +911,8 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
       <button class="modal-close" id="resetCloseBtn" type="button" aria-label="Schließen"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="modal-body">
-      <p class="settings-hint">Das löscht diese Choreo mit <strong>allen</strong> Tänzern, Bildern, dem Logo und dem Lied von diesem Gerät — auch aus der Liste unter „Öffnen“. Danach geht ein leeres Beispielprojekt auf.</p>
-      <p class="settings-hint">Der Verlauf (Rückgängig/Wiederherstellen) kann nicht mehr zum gelöschten Stand zurück. Eine zuvor per Link geteilte Choreo bleibt für alle, die den Link haben, unverändert erhalten — nur die Kopie auf diesem Gerät wird gelöscht. Wenn du nur eine weitere Choreo anfangen willst, nimm stattdessen „Neue Choreo“.</p>
+      <p class="settings-hint">Das löscht diese Choreo mit <strong>allen</strong> Tänzern, Bildern, dem Logo und dem Lied aus diesem Browser. Danach geht die Demo frisch auf.</p>
+      <p class="settings-hint">Der Verlauf (Rückgängig/Wiederherstellen) kann nicht mehr zum gelöschten Stand zurück. Wenn du nur eine weitere Choreo anfangen willst, nimm stattdessen Konto › „Neue Choreo“.</p>
       <label class="toggle-label"><input type="checkbox" id="resetConfirmCheckbox"> Mir ist klar, dass das nicht rückgängig gemacht werden kann.</label>
       <div class="filename-actions">
         <button class="btn-ghost" id="resetCancelBtn" type="button">Abbrechen</button>

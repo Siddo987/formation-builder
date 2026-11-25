@@ -209,6 +209,17 @@ body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidd
   font-size:12px;font-weight:500;text-align:center;padding:6px 16px;
 }
 .readonly-ico{display:inline-block;vertical-align:-2px;margin-right:5px;}
+/* Demo ohne Link (#2204, js/share.js applyDemoUi): ruhig, Selection Wash statt Warnfarbe */
+.demo-banner{
+  flex:none;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 12px;
+  background:var(--accent-wash);color:var(--ink);
+  font-size:12px;font-weight:500;text-align:center;padding:4px 16px;min-height:30px;
+}
+.demo-banner-btn{
+  height:22px;padding:0 10px;border:1px solid var(--primary);border-radius:var(--radius);
+  background:var(--primary);color:#fff;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;
+}
+.demo-banner-btn:hover{background:var(--primary-hover);border-color:var(--primary-hover);}
 /* Speichern eines geteilten Links fehlgeschlagen (js/share.js, notePushFailure) */
 .save-error-banner{
   flex:none;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 12px;
@@ -239,8 +250,7 @@ body.share-readonly .tool-toggle:has(#pathDrawToggle),
 body.share-readonly #pathDrawMode,
 body.share-readonly #songUploadBtn,
 body.share-readonly #songRemoveBtn,
-body.share-readonly #exportLayoutOption,
-body.share-readonly #shareUnlinkBtn{display:none;}
+body.share-readonly #exportLayoutOption{display:none;}
 body.shared .settings-danger{display:none;}
 body.share-no-delete .film-remove{display:none;}
 body.share-no-media #songUploadBtn,body.share-no-media #songRemoveBtn,
@@ -1193,7 +1203,7 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
   .project-name-field{flex:1;min-width:0;}
   .project-name{width:100%;height:44px;margin-left:-7px;font-size:16px;font-weight:600;}
   .tb-history{margin-left:0;padding-right:0;border-right:none;}
-  #historyBtn,#importBtn,#accountBtn{display:none;}
+  #historyBtn,#accountBtn{display:none;}
   .btn-icon{width:40px;height:40px;}
   .topbar .btn-icon{width:44px;height:44px;}
   .topbar .btn-icon .ico{width:20px;height:20px;}
@@ -1254,6 +1264,9 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
     height:clamp(200px,calc(100dvh - var(--ph-chrome) - var(--ph-extra,0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--ablauf-min)),min(48dvh,100vw));
   }
   body:has(#readonlyBanner:not([hidden])){--ph-extra:29px;}
+  body:has(#demoBanner:not([hidden])){--ph-extra:30px;}
+  .demo-banner{flex-wrap:nowrap;justify-content:space-between;text-align:left;}
+  #demoBannerText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} /* one line: --ph-extra counts on it */
   .stage-frame{--lab:1.1rem;}
   .room-label{font-size:10px;}
   .room-label-left,.room-label-right{width:calc(var(--sh) * .7);}
