@@ -8,7 +8,7 @@
  * multipart/form-data body:
  *   id, edit_token : as commit.php
  *   client_id      : random per-tab id
- *   author         : nickname shown on the lock
+ *   author         : nickname shown on the lock (signed in, the username replaces it)
  *   formation_id   : the Bild this tab has open ('' = none)
  *   on_ms          : how long it has had that Bild open (the client restarts it after 2 min idle)
  *   idle_ms        : time since its last pointer/key input
@@ -48,7 +48,7 @@ if (($_POST['leave'] ?? '') !== '1') {
     db()->prepare('INSERT INTO share_presence (share_id, client_id, author, formation_id, since_at, active_at, seen_at)
                    VALUES (:s, :c, :a, :f, :si, :ac, :se)')
         ->execute([
-            ':s' => $id, ':c' => $client, ':a' => mb_substr(trim((string) ($_POST['author'] ?? '')), 0, 60), ':f' => $fid,
+            ':s' => $id, ':c' => $client, ':a' => mb_substr(share_post_author(), 0, 60), ':f' => $fid,
             ':si' => $now - $ms('on_ms'), ':ac' => $now - $ms('idle_ms'), ':se' => $now,
         ]);
 }

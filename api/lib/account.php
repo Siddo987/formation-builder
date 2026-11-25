@@ -65,6 +65,13 @@ function account_end_session(): void {
     account_set_cookie('', time() - 3600);
 }
 
+/** Who a commit or a Bild lock is credited to: signed in, the account's username — whatever
+ *  nickname the client posts can't override it (#2203). Signed out, the posted nickname. */
+function share_post_author(): string {
+    $user = account_user();
+    return $user ? $user['username'] : trim((string) ($_POST['author'] ?? ''));
+}
+
 /** The edit token a request carries: POST field on writes, ?t= on reads. */
 function share_request_token(): string {
     return (string) ($_POST['edit_token'] ?? $_GET['t'] ?? '');

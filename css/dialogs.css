@@ -364,6 +364,7 @@ button.video-chip:hover{border-color:var(--line-strong);}
 /* Verlauf, Zweige, Zusammenführen */
 .history-author-row{display:flex;gap:8px;align-items:center;}
 .history-author-row input{flex:1;min-width:0;}
+.history-author-row input[readonly]{color:var(--ink-3);}
 .history-split{display:flex;gap:12px;min-height:0;}
 .history-list{flex:0 0 15rem;max-height:46vh;overflow-y:auto;display:flex;flex-direction:column;gap:2px;}
 .history-row{

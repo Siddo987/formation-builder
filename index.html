@@ -985,8 +985,9 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
     <div class="modal-body">
       <div class="settings-row history-author-row">
         <label for="historyAuthorInput">Deine Änderungen heißen</label>
-        <input type="text" id="historyAuthorInput" class="filename-input" maxlength="40" autocomplete="off" spellcheck="false">
+        <input type="text" id="historyAuthorInput" class="filename-input" maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="historyAuthorHint">
       </div>
+      <p class="settings-hint" id="historyAuthorHint" hidden></p>
       <div class="history-split">
         <div class="history-list" id="historyList"></div>
         <div class="history-diff" id="historyDiff"></div>

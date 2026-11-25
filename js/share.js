@@ -297,6 +297,11 @@ var shareDeleteBtn = document.getElementById('shareDeleteBtn');
 var shareAccountLine = document.getElementById('shareAccountLine');
 var shareOwnerError = document.getElementById('shareOwnerError');
 var accountName = null; // signed in on this device (api/account/me.php), null if not
+// Signed in, the username is the fixed author of every change (#2203, js/history.js currentAuthor).
+function setAccountName(name){
+  accountName = name || null;
+  if(typeof syncHistoryAuthor === 'function') syncHistoryAuthor();
+}
 var SHARE_RIGHTS_ALL = ['edit', 'rename', 'delete', 'media', 'videos'];
 var SHARE_RIGHT_LABELS = {edit: 'bearbeiten', rename: 'umbenennen', delete: 'Bilder löschen', media: 'Lied und Logo ändern', videos: 'Videos hochladen und löschen'};
 
@@ -345,7 +350,7 @@ function ownerAction(action, extra){
 function refreshShareAccount(){
   if(!state.sharedId) return;
   fetch('api/account/me.php').then(function(r){ return r.json(); }).then(function(me){
-    accountName = me.username || null;
+    setAccountName(me.username);
     return fetch('api/share/history.php?' + shareQuery(state.sharedId)).then(function(r){ return r.ok ? r.json() : null; });
   }).then(function(graph){
     if(graph) applyShareAccess(graph.access); else renderShareOwner();
@@ -442,14 +447,14 @@ function openAccount(){
   accountMsg('');
   accountBackdrop.hidden = false;
   fetch('api/account/me.php').then(function(r){ return r.json(); }).then(function(me){
-    accountName = me.username || null;
+    setAccountName(me.username);
     renderAccount();
   }).catch(function(){ accountMsg('Keine Verbindung zum Server.'); });
 }
 function closeAccount(){ accountBackdrop.hidden = true; }
 // After signing in or out here, the share view's Besitz & Rechte follows.
 function accountChanged(name, note){
-  accountName = name;
+  setAccountName(name);
   accountMsg('', note);
   renderAccount();
   refreshShareAccount();
@@ -486,6 +491,8 @@ accountDeleteBtn.addEventListener('click', function(){
     }, function(err){ accountMsg(err.message); });
   }, accountDeleteBtn, 'Konto löschen', 'Deine Choreos bleiben über ihre Links erreichbar, gehören dann aber niemandem mehr: wer den Bearbeiten-Link hat, darf wieder alles. Sollen sie weg, lösch sie vorher oben unter „Meine Choreos“.');
 });
+// Known from the start, not only once a dialog asked: it names the author of every change (#2203).
+fetch('api/account/me.php').then(function(r){ return r.json(); }).then(function(me){ setAccountName(me.username); }).catch(function(){});
 
 /* ---------- syncing a bound share as a commit graph -------------------------------------------
    Every edit that reaches the server is a commit (api/share/commit.php) on top of the head. If

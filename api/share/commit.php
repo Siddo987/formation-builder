@@ -15,7 +15,7 @@
  *   base_commit   : last synced commit id (required; empty or unknown -> 409 without `diverged`,
  *                   never a blind fast-forward)
  *   payload       : JSON project state (same shape create.php/update.php accept)
- *   author        : nickname for the history entry (optional)
+ *   author        : nickname for the history entry (optional; signed in, the username replaces it)
  *   note          : short summary of the change (optional)
  *   logo_present, song_present, logo, song : as update.php
  *   logo_upload_id, song_upload_id, logo_filename, song_filename
@@ -57,7 +57,7 @@ if ($totalBytes > $maxBytes) {
     json_error('Datei zu groß (' . round($totalBytes / 1048576, 1) . ' MB)', 413);
 }
 
-$author = trim((string) ($_POST['author'] ?? ''));
+$author = share_post_author();
 $note   = trim((string) ($_POST['note'] ?? ''));
 $payloadJson = json_encode($payload, JSON_UNESCAPED_UNICODE);
 

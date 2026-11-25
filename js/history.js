@@ -629,12 +629,14 @@
   function historyUndo(){ flushHistoryCapture(); if(historyCanUndo()) historyGoto(histPointer - 1); }
   function historyRedo(){ flushHistoryCapture(); if(historyCanRedo()) historyGoto(histPointer + 1); }
 
-  /* ---------- author nickname (per browser, editable) ---------- */
+  /* ---------- author: the account's username when signed in, else a nickname (per browser, editable) ---------- */
 
   var AUTHOR_KEY = 'aufstellung-author';
   var AUTHOR_ADJ = ['Blaue','Grüne','Rote','Gelbe','Violette','Türkise','Silberne','Goldene','Graue','Kupferne'];
   var AUTHOR_NOUN = ['Eule','Möwe','Amsel','Meise','Drossel','Krähe','Elster','Taube','Schwalbe','Natter','Robbe','Otter'];
+  function signedInName(){ return (typeof accountName === 'string' && accountName) || null; } // js/share.js
   function currentAuthor(){
+    if(signedInName()) return signedInName(); // #2203 — the server enforces it on commits and presence too
     var v = null;
     try{ v = localStorage.getItem(AUTHOR_KEY); }catch(e){}
     if(v) return v;
@@ -662,6 +664,7 @@
   var histDiffEl = document.getElementById('historyDiff');
   var histRevertBtn = document.getElementById('historyRevertBtn');
   var histAuthorInput = document.getElementById('historyAuthorInput');
+  var histAuthorHint = document.getElementById('historyAuthorHint');
 
   var histSelected = -1; // which entry the diff view is showing (-1 = none)
 
@@ -681,10 +684,20 @@
     if(histBackdrop && !histBackdrop.hidden) renderHistoryPanel();
   }
 
+  // Signed in, the field shows the username and can't be changed (#2203); called again on log in/out.
+  function syncHistoryAuthor(){
+    if(!histAuthorInput) return;
+    var name = signedInName();
+    histAuthorInput.value = currentAuthor();
+    histAuthorInput.readOnly = !!name;
+    histAuthorHint.hidden = !name;
+    histAuthorHint.textContent = name ? 'Angemeldet als „' + name + '“ – Änderungen tragen deinen Benutzernamen.' : '';
+  }
+
   function openHistoryPanel(){
     if(!histBackdrop) return;
     histSelected = -1;
-    if(histAuthorInput) histAuthorInput.value = currentAuthor();
+    syncHistoryAuthor();
     renderHistoryPanel();
     histBackdrop.hidden = false;
   }
