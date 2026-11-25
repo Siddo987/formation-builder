@@ -5,7 +5,7 @@
    as tiles (they switch or click the stage toolbar's own controls, which the phone hides) and below
    them Verlauf, Choreos, Konto. The pages are a tab bar at the very bottom (the workspace tabs).
    Dock: a slim strip of the whole choreo over the buttons — swiping scrubs, a tap jumps (#2202).
-   Tempo: one „1,00×“ button in the dock opens − Wert +.
+   Tempo: one „1,00×“ button in the dock opens − Wert + (and the slider on desktop) — on every screen (#2273).
    Selection: the bar under the stage keeps the name and Drehen; „⋯“ opens all of it as a sheet.
    Ablauf: the Bilder list under the stage is the timeline. A fixed Jetzt line marks what is heard;
    playing, the list steps under it bar by bar (the bar's top edge on the line); paused, scrolling the
@@ -409,6 +409,7 @@
   document.getElementById('tempoControl').addEventListener('click', function(){ setTimeout(showTempo, 0); });
   tempoIn.addEventListener('input', showTempo);
   tempoIn.addEventListener('change', showTempo);
+  document.getElementById('tempoSlider').addEventListener('input', showTempo); // after js/main.js has set the tempo
 
   // „Neues Bild“: the + in the dock is always in reach; the list's own + sits under the whole choreo (#2259).
   document.getElementById('dockAddBildBtn').addEventListener('click', openAddBildModal); // js/formations.js

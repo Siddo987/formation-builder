@@ -359,7 +359,7 @@ Restrained, exact and quiet: controls look like the ones in a professional desig
 
 ### Chips
 - **Tool chips** above the stage: ghost buttons and toggles (Panel White, Hairline, 5px, 28px). Checked: Selection Wash, Selection Blue border, Link Blue text and icon. On the phone they become tiles in the Werkzeuge sheet.
-- **Tempo chip** (phone dock): 40px tall, at least 64px wide, 15px semibold tabular value ("1,00×"); while its popover is open it takes the Selection Wash, blue border and Link Blue text. The popover rises above the dock at the right edge: 44px − and + steps around the value, 8px corners, Phone Menu shadow.
+- **Tempo chip** (dock, every screen): a ghost button with the tabular value ("1,00×"), 13px semibold and 28px tall on desktop, 44px tall, 64px wide and 15px on the phone; while its popover is open it takes the Selection Wash, blue border and Link Blue text. The popover rises above the dock at the right edge: − and + steps around the value (44px on the phone), the slider after them on desktop, 8px corners, Phone Menu shadow. Escape or an outside click closes it.
 - **Move chips** between Bilder: 20px squares, 4px corners, Pair Green border and wash; solid green with panel-coloured text when active. Add and speed chips are dashed until set.
 - **Timeline flags:** small white tags with a hairline and a tick; the current Bild fills with Fill Blue and white text. On the phone Musik page: 20px tall, 12px text, two staggered heights by collision, tick only when there is no room.
 
@@ -396,7 +396,7 @@ The Bilder list under the stage, read as a vertical score.
 - **Collapsed gaps** ("5 Takte ohne Figur"): disclosure rows in 13px Muted Ink.
 
 ### Dock and timeline
-- **Desktop:** a white bar under the stage: transport, play time, the live Bild name and bar, tempo, and the "Bild auf Takt" action, above a timeline that shows song sections, bars and waveform with the Bilder as numbered flags. The playhead is a 2px Selection Blue line with a small cap; the played part is the Selection Wash.
+- **Desktop:** a white bar under the stage: transport, play time, the live Bild name and bar, the "Bild auf Takt" action and the tempo chip, above a timeline that shows song sections, bars and waveform with the Bilder as numbered flags. The playhead is a 2px Selection Blue line with a small cap; the played part is the Selection Wash.
 - **Phone:** one 56px row: previous and next as icon buttons around the 48px play button; the play time in 16px semibold tabular Ink over "Takt n Figur" in 12px Muted Ink (without a song, the live Bild name in 14px instead); the tempo chip at the right. No timeline in the dock; the Ablauf above is the timeline.
 
 ### Dancer dot (signature)

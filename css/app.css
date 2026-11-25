@@ -605,7 +605,7 @@ body.hide-facing .dancer .rot-indicator{display:none;}
 .pair-rotate.floating:not([hidden]) ~ .context-idle{display:block;}
 
 /* ---------------- Dock: Abspielen und Zeitleiste ---------------- */
-.dock{display:flex;flex-direction:column;gap:6px;padding:6px 12px 10px;min-width:0;background:var(--panel);border-top:1px solid var(--line);}
+.dock{position:relative;display:flex;flex-direction:column;gap:6px;padding:6px 12px 10px;min-width:0;background:var(--panel);border-top:1px solid var(--line);}
 .dock-bar{display:flex;align-items:center;gap:12px;min-height:36px;min-width:0;}
 .transport{display:flex;align-items:center;gap:4px;flex:none;}
 .transport .btn-icon svg{display:block;}
@@ -615,12 +615,18 @@ body.hide-facing .dancer .rot-indicator{display:none;}
 #dockClickBtn{flex:none;}
 .dock-zoom{flex:none;display:flex;gap:4px;}
 .dock-zoom .btn-ghost,.tempo-step{width:28px;padding:0;font-size:14px;font-weight:600;}
-.tempo-control .tempo-step{display:none;} /* only where the slider is hidden (#2211) */
 #dockClickBtn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-wash);color:var(--accent-ink);}
 .formation-name-live{min-width:0;font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .playbar-bar{flex:none;max-width:18rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--ink-2);}
 .playbar-bar b{margin-left:3px;color:var(--ink);font-weight:600;}
-.tempo-control{display:flex;align-items:center;gap:8px;flex:none;}
+/* Tempo (#2273): one chip in the dock opens − Wert + and the slider as a popover, on every screen */
+.tempo-chip{flex:none;min-width:56px;padding:0 8px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;}
+.tempo-chip[aria-expanded="true"]{border-color:var(--accent);background:var(--accent-wash);color:var(--accent-ink);}
+.tempo-control{display:none;}
+.tempo-control.open{
+  display:flex;align-items:center;gap:8px;position:absolute;right:12px;bottom:calc(100% + 6px);z-index:30;padding:6px 10px;
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:0 12px 32px -8px var(--shadow);
+}
 .tempo-caption{display:inline-flex;align-items:center;gap:4px;cursor:text;}
 .tempo-input{
   width:calc(4ch + 14px);height:24px;padding:0 5px;
@@ -1157,9 +1163,8 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
   .playinfo,#dockClickBtn{display:none;}
   .scrub,.scrub.synced{order:1;flex:1;min-width:0;height:40px;}
   .scrub-wave{display:none;}
-  .tempo-control{order:2;}
+  .tempo-chip{order:2;}
   .tempo-control input[type="range"],.dock-zoom{display:none;}
-  .tempo-control .tempo-step{display:inline-flex;}
   .film-track{--pv:30px;}
 }
 
@@ -1380,20 +1385,13 @@ body.dancer-view .dancer-panel{display:flex;flex:1;flex-direction:column;min-hei
   .play-time[hidden] ~ .formation-name-live{display:block;} /* ohne Lied: welches Bild */
   .playbar-bar{max-width:100%;font-size:12px;color:var(--ink-3);}
   .playbar-bar b{display:none;} /* die Phrasierung steht in der Takt-Zeile */
-  .dock{position:relative;}
   .dock-add{flex:none;border:1px dashed var(--line-strong);color:var(--ink-2);}
   .dock-add:active{border-color:var(--accent);color:var(--accent-ink);background:var(--accent-wash);}
-  .tempo-chip{height:44px;min-width:64px;padding:0 10px;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;}
-  .tempo-chip[aria-expanded="true"]{border-color:var(--accent);background:var(--accent-wash);color:var(--accent-ink);}
-  .tempo-control{display:none;}
-  .tempo-control.open{
-    display:flex;position:absolute;right:8px;bottom:calc(100% + 6px);z-index:30;gap:4px;padding:6px;
-    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:0 12px 32px -8px var(--shadow);
-  }
+  .tempo-chip{height:44px;min-width:64px;padding:0 10px;font-size:15px;}
+  .tempo-control.open{right:8px;gap:4px;padding:6px;}
   .tempo-control .tempo-step{width:44px;height:44px;}
   .tempo-word{display:none;}
   .tempo-control input[type="range"],.dock-zoom{display:none;} /* zoomen geht mit zwei Fingern */
-  .tempo-control .tempo-step{display:inline-flex;}
 
   /* Tänzer-Ansicht: Bühne oben, der eigene Ablauf darunter */
   body.dancer-view .side{flex:1;}
