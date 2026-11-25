@@ -16,9 +16,9 @@
  *                    _media.php's share_resolve_incoming(). *_filename only matters for its
  *                    extension (used to pick the stored file's name), same as a raw file's name.
  *
- * No auth to create (matches the low-friction "share via link" intent) and no auth to view.
- * Ids are opaque/non-sequential (see random_id()). No revoke/delete in this version — see the
- * unused `delete_token` column in schema.sql for the forward-compatible placeholder.
+ * New choreos only with an account (#2204): signed out this answers 401, signed in the new share
+ * belongs to the account right away (owner_id). Viewing and editing through a link need no account.
+ * Ids are opaque/non-sequential (see random_id()).
  *
  * NOTE on upload size: SHARE_MAX_BYTES (checked below) is this app's own cap, but PHP's
  * `upload_max_filesize`/`post_max_size` ini settings are enforced by PHP itself *before* this
@@ -28,13 +28,14 @@
  * client's MEDIA_CHUNK_BYTES (js/share.js) is picked comfortably under the common 2M default.
  */
 
-require_once __DIR__ . '/../lib/db.php';
-require_once __DIR__ . '/../lib/http.php';
+require_once __DIR__ . '/../lib/account.php';
 require_once __DIR__ . '/_media.php';
 
 require_method('POST');
 rate_limit('create', 30, 3600);
 db_ensure_schema();
+$user = account_user();
+if (!$user) json_error('Neue Choreos gibt es nur mit Konto – bitte melde dich an.', 401);
 
 $maxBytes = (int) env_get('SHARE_MAX_BYTES', 104857600);
 
@@ -77,7 +78,7 @@ $version = random_id(16);
 // Bearbeiten-Link als ?t=…). Ohne passendes Token weisen update.php/commit.php jeden
 // Schreibversuch ab -> ein Link ohne ?t= ist reiner Nur-Ansehen-Link.
 $editToken = random_id(32);
-$stmt = db()->prepare('INSERT INTO shares (id, created_at, updated_at, version, project_name, payload_json, logo_path, song_path, edit_token) VALUES (:id, :created_at, :updated_at, :version, :project_name, :payload_json, :logo_path, :song_path, :edit_token)');
+$stmt = db()->prepare('INSERT INTO shares (id, created_at, updated_at, version, project_name, payload_json, logo_path, song_path, edit_token, owner_id) VALUES (:id, :created_at, :updated_at, :version, :project_name, :payload_json, :logo_path, :song_path, :edit_token, :owner_id)');
 $stmt->execute([
     ':id' => $id,
     ':created_at' => $now,
@@ -88,6 +89,7 @@ $stmt->execute([
     ':logo_path' => $logoPath,
     ':song_path' => $songPath,
     ':edit_token' => $editToken,
+    ':owner_id' => $user['id'],
 ]);
 
 json_response(['id' => $id, 'rev' => $version, 'edit_token' => $editToken], 201);
