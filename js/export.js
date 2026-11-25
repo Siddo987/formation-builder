@@ -310,10 +310,10 @@
     setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
   }
 
+  // Characters a file name can't hold become „-“; leading dots go (a hidden file otherwise).
+  function filenameChars(name){ return name.replace(/[\\/:*?"<>|]+/g, '-').replace(/^\.+/, ''); }
   function sanitizeFilename(name){
-    name = (name || '').trim();
-    name = name.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
-    name = name.replace(/^\.+/, '');
+    name = filenameChars((name || '').trim()).replace(/\s+/g, ' ').trim();
     name = name.slice(0, 120);
     return name || 'aufstellung';
   }
@@ -409,11 +409,16 @@
     });
   }
 
+  // The field holds only the part one really names (#2271); what format and „Wer?“ add and the
+  // ending stand next to it (exportNameSuffix + exportExt). Field + suffix = the name as before.
   function exportDefaultName(){
+    return exportFormat === 'pdf' ? filenameChars(state.projectName || 'Aufstellung') : filenameBase();
+  }
+  function exportNameSuffix(){
     var label = exportWhoLabel();
-    if(exportFormat === 'pdf') return (state.projectName || 'Aufstellung') + ' — Schritte — ' + (label || 'Alle');
-    if(exportFormat === 'video' && label) return filenameBase() + '-' + label.replace(/[^\w-]+/g,'_');
-    return filenameBase();
+    if(exportFormat === 'pdf') return filenameChars(' — Schritte — ' + (label || 'Alle'));
+    if(exportFormat === 'video' && label) return '-' + label.replace(/[^\w-]+/g,'_');
+    return '';
   }
 
   function syncExportDialog(){
@@ -453,7 +458,7 @@
     exportRealtimeHint.hidden = fastVideoExportPossible();
     exportOptionsSection.hidden = exportContextOption.hidden && exportGhostOption.hidden && exportNotesOption.hidden && exportPathsOption.hidden && exportBackOption.hidden;
     exportPdfHint.hidden = exportFormat !== 'pdf';
-    filenameExt.textContent = exportExt();
+    filenameExt.textContent = filenameExt.title = exportNameSuffix() + exportExt();
     if(!filenameEdited) filenameInput.value = exportDefaultName();
     exportConfirmBtn.textContent = EXPORT_CONFIRM_LABELS[exportFormat];
   }
@@ -487,7 +492,7 @@
 
   function confirmExport(){
     if(exportBackdrop.hidden) return;
-    var base = sanitizeFilename(filenameInput.value);
+    var base = sanitizeFilename((filenameInput.value.trim() || exportDefaultName()) + exportNameSuffix());
     if(exportFormat === 'stg' || exportFormat === 'auf'){
       if(exportFormat === 'stg') saveProjectFile(base + '.stg', function(s){ return buildStgBlob(s).then(appendStgVideoImages); });
       else saveProjectFile(base + '.auf', function(s){ return new Blob([buildAufText(s)], {type:'text/plain'}); });
@@ -524,7 +529,15 @@
     exportWho = !e.target.value ? (e.target.checked ? null : []) : ticked.length === entries.length ? null : ticked;
     syncExportDialog();
   });
-  filenameInput.addEventListener('input', function(){ filenameEdited = true; });
+  filenameInput.addEventListener('input', function(){
+    filenameEdited = true;
+    // Only what a file name can hold gets into the field (#2271).
+    var v = filenameInput.value, clean = filenameChars(v);
+    if(clean === v) return;
+    var at = Math.max(0, filenameInput.selectionEnd - (v.length - clean.length));
+    filenameInput.value = clean;
+    filenameInput.setSelectionRange(at, at);
+  });
   exportBackdrop.addEventListener('keydown', function(e){
     if(e.key !== 'Enter' || e.target.tagName === 'SELECT' || e.target.tagName === 'BUTTON') return;
     e.preventDefault();

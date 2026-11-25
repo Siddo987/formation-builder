@@ -68,7 +68,13 @@
 /* In .filename-field trägt der Rahmen den Fokusring – muss die allgemeine Eingabe-Regel schlagen. */
 :is(.modal,.view) .filename-field .filename-input{flex:1;min-width:0;height:34px;border:none;padding:0;background:transparent;font-size:13px;font-weight:600;}
 :is(.modal,.view) .filename-field .filename-input:focus{outline:none;}
-.filename-ext{font-size:12px;color:var(--ink-3);}
+.filename-ext{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:pre;font-size:12px;color:var(--ink-3);}
+/* The fixed part (what format and „Wer?“ add, the ending) right behind the typed name (#2271);
+   without field-sizing it stays at the right end. The whole field is a label: a click anywhere types. */
+@supports (field-sizing:content){
+  :is(.modal,.view) .filename-field .filename-input{flex:0 1 auto;field-sizing:content;min-width:1ch;}
+}
+label.filename-field{cursor:text;}
 .filename-actions{display:flex;justify-content:flex-end;gap:8px;}
 
 /* Bild-Marken: Zeitleiste */
