@@ -685,6 +685,19 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
         <label class="insp-field"><span>B</span><input type="number" id="stageWidthInput" class="coord-input" min="4" max="40" step="0.5" inputmode="decimal" aria-label="Bühnenbreite in Metern"><span>m</span></label>
         <label class="insp-field"><span>T</span><input type="number" id="stageDepthInput" class="coord-input" min="4" max="40" step="0.5" inputmode="decimal" aria-label="Bühnentiefe in Metern"><span>m</span></label>
       </div>
+      <div class="insp-sub" title="Worauf getanzt wird – auf der Bühne, in den Vorschaubildern, in der Schritte-PDF und im Video. Gilt für die ganze Choreo.">
+        <label class="insp-row"><span class="insp-label">Boden</span><select id="floorSelect"></select></label>
+        <div class="floor-preview" id="floorPreview" aria-hidden="true"></div>
+        <div class="insp-sub" id="floorImgActions" hidden>
+          <div class="insp-actions">
+            <button class="btn-ghost" id="floorImgBtn" type="button">Anderes Bild …</button>
+            <button class="btn-ghost danger" id="floorImgRemoveBtn" type="button">Entfernen</button>
+          </div>
+          <p class="hint">Das Bild füllt die Bühne samt Rand, was übersteht, wird abgeschnitten. Es wird verkleinert und mit der Choreo gespeichert.</p>
+        </div>
+        <input type="file" id="floorImgInput" accept="image/*" hidden>
+        <p class="hint floor-error" id="floorImgError" role="alert" hidden></p>
+      </div>
       <div class="insp-sub" title="Wie die Koordinaten zählen – am Raster, in den Feldern, in der Schritte-PDF, in der Tänzer-Ansicht und im Video. Der Nullpunkt ist immer die Mitte. Gilt für die ganze Choreo.">
         <label class="insp-row"><span class="insp-label">Achsen</span>
           <select id="coordModeSelect">
@@ -1124,6 +1137,7 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
 
 <div id="stepsPrintArea" aria-hidden="true"></div>
 
+<script src="js/floor.js?v=96"></script>
 <script src="js/state.js?v=96"></script>
 <script src="js/stage.js?v=96"></script>
 <script src="js/roster.js?v=96"></script>

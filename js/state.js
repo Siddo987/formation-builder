@@ -24,7 +24,13 @@ var PALETTE = ['#e0a336','#4fa3a0','#8d79d1','#d1637d','#5b93c4','#8fae4f','#c96
   function lerpAngle(a,b,t){ var diff = (((b-a) % 360) + 540) % 360 - 180; return normAngle(a + diff*t); }
   function sanitizeStage(v){
     function side(n){ return typeof n === 'number' && isFinite(n) ? Math.min(STAGE_MAX, Math.max(STAGE_MIN, Math.round(n * 2) / 2)) : STAGE_DEFAULT; }
-    return {w: side(v && v.w), d: side(v && v.d)};
+    var out = {w: side(v && v.w), d: side(v && v.d)}, floor = v && typeof v.floor === 'string' && FLOORS.hasOwnProperty(v.floor) ? v.floor : 'schlicht';
+    // Bühnenboden (#2262, js/floor.js): an unknown look or a picture that isn't a raster data URL is
+    // Schlicht, which is left out, so older choreos and their payloads stay exactly as they were.
+    if(floor === 'bild' && !(typeof v.floorImg === 'string' && v.floorImg.length <= FLOOR_IMG_MAX && FLOOR_IMG_RE.test(v.floorImg))) floor = 'schlicht';
+    if(floor !== 'schlicht') out.floor = floor;
+    if(floor === 'bild') out.floorImg = v.floorImg;
+    return out;
   }
   // Achsen (#2199): the zero is always the middle; either one side counts + and the other −
   // (x/y: 1 = + to the right / to the front, as stored) or both sides count + (abs, 7 … 0 … 7).

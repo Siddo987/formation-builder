@@ -278,6 +278,7 @@
     }
     if(path === 'meta/music') return musicChangeLabel(before, after);
     if(path === 'meta/videoLayout') return after ? 'Video-Layout geändert' : 'Video-Layout auf Standard zurückgesetzt';
+    if(path === 'meta/stage' && before && before.w === after.w && before.d === after.d) return 'Bühnenboden: ' + FLOORS[after.floor || 'schlicht'].name; // js/floor.js
     if(path === 'meta/stage') return 'Bühnengröße: ' + (before ? before.w + ' × ' + before.d : '14 × 14') + ' m → ' + after.w + ' × ' + after.d + ' m';
     if(path === 'meta/coords') return 'Achsen: ' + (after.abs ? 'beide Seiten +' : 'X + nach ' + (after.x < 0 ? 'links' : 'rechts') + ', Y + nach ' + (after.y < 0 ? 'hinten' : 'vorne'));
     if(parts[0] === 'room') return 'Bühnenrand ' + parts[1] + ': „' + (before || '') + '“ → „' + (after || '') + '“';

@@ -8,6 +8,8 @@
     TAENZER <id> <farbe> <name>
     FORMATION <id> <name>
     POS <taenzerId> <x> <y> <rot>   (rot optional — old files without it default to 0)
+    BUEHNE <breite> <tiefe>   (Meter)
+    BODEN <boden> [<bild als data-URL>]   (Bühnenboden, js/floor.js — fehlt bei Schlicht)
     (POS-Zeilen gehören zur zuletzt genannten FORMATION)
   */
   function parseAuf(text){
@@ -23,6 +25,7 @@
       if(kw === 'TEMPO'){ tempo = parseFloat(parts[1]); if(isNaN(tempo)) tempo = 50; }
       else if(kw === 'LOOP'){ /* legacy field, ignored */ }
       else if(kw === 'BUEHNE') stage = sanitizeStage({w: parseFloat(parts[1]), d: parseFloat(parts[2])});
+      else if(kw === 'BODEN') stage = sanitizeStage({w: stage.w, d: stage.d, floor: parts[1], floorImg: parts[2]});
       else if(kw === 'TAENZER'){
         var did = parts[1], color = parts[2], dname = parts.slice(3).join(' ') || 'Tänzer';
         dancers.push({id: did, name: dname, color: color});
@@ -62,7 +65,9 @@
   // Symmetrical writer for the format `parseAuf` reads — keeps `.auf` a lightweight,
   // human-readable companion to `.stg` (positions/names/rotations only, no song/logo/axes/pairs).
   function buildAufText(s){
-    var lines = ['AUFSTELLUNG 1', 'TEMPO ' + Math.round(s.tempo), 'BUEHNE ' + sanitizeStage(s.stage).w + ' ' + sanitizeStage(s.stage).d];
+    var stage = sanitizeStage(s.stage);
+    var lines = ['AUFSTELLUNG 1', 'TEMPO ' + Math.round(s.tempo), 'BUEHNE ' + stage.w + ' ' + stage.d];
+    if(stage.floor) lines.push('BODEN ' + stage.floor + (stage.floorImg ? ' ' + stage.floorImg : ''));
     s.dancers.forEach(function(d){
       lines.push('TAENZER ' + d.id + ' ' + d.color + ' ' + d.name);
     });
@@ -1025,6 +1030,7 @@
 
   function drawStageFloor(ctx, el){
     if(el.floor === 'none') return;
+    if(!el.floor && paintVideoFloor(ctx, el)) return; // the choreo's Bühnenboden (js/floor.js); Schlicht keeps the video's gradient
     if(el.floor){
       ctx.fillStyle = el.floor;
     }else{
@@ -1048,15 +1054,15 @@
     // Everything with a fixed size in the original 1200×800 stage scales with the box.
     var k = Math.min(sw, sh) / 800;
 
-    var stage = stageSize(), v;
+    var stage = stageSize(), v, ink = videoFloorInk(el); // js/floor.js
     if(el.grid){
       ctx.lineWidth = el.line;
       for(v = Math.ceil(-stage.w / 2); v <= stage.w / 2; v++){
-        ctx.strokeStyle = v === 0 ? 'rgba(255,255,255,.18)' : 'rgba(255,255,255,.08)';
+        ctx.strokeStyle = v === 0 ? 'rgba(' + ink + ',.18)' : 'rgba(' + ink + ',.08)';
         ctx.beginPath(); ctx.moveTo(gx(v), gy0); ctx.lineTo(gx(v), gy0+sideH); ctx.stroke();
       }
       for(v = Math.ceil(-stage.d / 2); v <= stage.d / 2; v++){
-        ctx.strokeStyle = v === 0 ? 'rgba(255,255,255,.18)' : 'rgba(255,255,255,.08)';
+        ctx.strokeStyle = v === 0 ? 'rgba(' + ink + ',.18)' : 'rgba(' + ink + ',.08)';
         ctx.beginPath(); ctx.moveTo(gx0, gy(v)); ctx.lineTo(gx0+sideW, gy(v)); ctx.stroke();
       }
     }
@@ -1069,13 +1075,13 @@
       ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       for(v = Math.ceil(-stage.w / 2); v <= stage.w / 2; v++){
         if(v % step) continue;
-        ctx.fillStyle = v === 0 ? 'rgba(255,255,255,.65)' : 'rgba(255,255,255,.38)';
+        ctx.fillStyle = v === 0 ? 'rgba(' + ink + ',.65)' : 'rgba(' + ink + ',.38)';
         ctx.fillText(String(dispCoord(v, 'x')), gx(v), gy0 + sideH - fs * 0.4);
       }
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       for(v = Math.ceil(-stage.d / 2); v <= stage.d / 2; v++){
         if(v % step) continue;
-        ctx.fillStyle = v === 0 ? 'rgba(255,255,255,.65)' : 'rgba(255,255,255,.38)';
+        ctx.fillStyle = v === 0 ? 'rgba(' + ink + ',.65)' : 'rgba(' + ink + ',.38)';
         ctx.fillText(String(dispCoord(v, 'y')), gx0 + fs * 0.45, gy(v));
       }
       ctx.restore();
@@ -1088,7 +1094,7 @@
     var roomLabels = el.room ? (state.roomLabels || {}) : {};
     var roomInset = Math.round(Math.min(sw, sh) * 0.03);
     ctx.save();
-    ctx.fillStyle = 'rgba(255,255,255,.42)';
+    ctx.fillStyle = 'rgba(' + ink + ',.42)';
     ctx.font = '700 ' + Math.round(Math.min(sw,sh)*0.024) + 'px "JetBrains Mono", monospace';
     if(roomLabels.top){
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
@@ -1123,6 +1129,11 @@
     if(ghosts && ghosts.paths){
       ctx.save();
       ctx.globalAlpha = 0.55;
+      if(ink !== '255,255,255'){ // a light Bühnenboden: stronger, with a dark rim, or a saffron line is lost on light wood
+        ctx.globalAlpha = 0.9;
+        ctx.shadowColor = 'rgba(0,0,0,.5)';
+        ctx.shadowBlur = Math.max(2, radius * 0.12);
+      }
       ctx.lineWidth = Math.max(2, radius * 0.14);
       ghosts.paths.keys.forEach(function(e){
         if(focusIds && focusIds.indexOf(e.d.id) === -1) return;
@@ -1202,7 +1213,7 @@
         ctx.lineTo(4*k, -r-2*k);
         ctx.lineTo(0, -r-9*k);
         ctx.closePath();
-        ctx.fillStyle = 'rgba(255,255,255,.92)';
+        ctx.fillStyle = 'rgba(' + ink + ',.92)';
         ctx.fill();
         ctx.restore();
       }
@@ -1231,7 +1242,7 @@
       }
       if(el.names){
         ctx.font = '600 ' + 13*k + 'px "Manrope",sans-serif';
-        ctx.fillStyle = 'rgba(255,255,255,.92)';
+        ctx.fillStyle = 'rgba(' + ink + ',.92)';
         ctx.textBaseline = 'alphabetic';
         ctx.fillText(d.name + splitRole, cx, cy - r - 16*k);
       }

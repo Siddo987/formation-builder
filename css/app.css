@@ -435,7 +435,7 @@ button.float-pill:hover{border-color:var(--line-strong);background:var(--panel-2
 .stage{
   grid-area:2/2;position:relative;
   width:var(--sw);height:var(--sh);
-  border-radius:2px;background:var(--floor);
+  border-radius:2px;background:var(--floor-img,none) 0 0/100% 100%,var(--floor); /* --floor-img: Bühnenboden, js/floor.js */
   box-shadow:0 0 0 1px var(--stage-edge),0 1px 3px rgba(0,0,0,.06);
   overflow:hidden;touch-action:none;
   user-select:none;-webkit-user-select:none;
@@ -445,7 +445,7 @@ button.float-pill:hover{border-color:var(--line-strong);background:var(--panel-2
 .grid-lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible;shape-rendering:crispEdges;}
 .grid-lines line{stroke:var(--grid);stroke-width:var(--grid-w,1px);}
 .grid-lines line.zero{stroke:var(--grid-zero);}
-.grid-label{position:absolute;font-size:9px;color:var(--grid-label);font-variant-numeric:tabular-nums;}
+.grid-label{position:absolute;font-size:9px;color:var(--grid-label);font-variant-numeric:tabular-nums;text-shadow:0 0 2px var(--floor),0 0 2px var(--floor);} /* lifts the numbers off a patterned floor */
 .grid-label.zero{color:var(--grid-label-zero);}
 .grid-label.x-label{bottom:4px;transform:translateX(-50%);}
 .grid-label.y-label{left:5px;transform:translateY(-50%);}
@@ -550,6 +550,8 @@ body.hide-facing .dancer .rot-indicator{display:none;}
 .toggle-label input{width:14px;height:14px;margin:0;flex:none;}
 .logo-preview-wrap{display:flex;align-items:center;justify-content:center;padding:10px;border-radius:var(--radius);background:var(--panel-2);}
 .logo-preview-wrap img{max-height:90px;max-width:100%;}
+.floor-preview{height:120px;max-width:100%;align-self:flex-start;border-radius:3px;background:var(--floor-img,none) 0 0/100% 100%,var(--floor);box-shadow:0 0 0 1px var(--line-strong);}
+.floor-error{color:var(--danger);}
 #logoOpacitySlider{flex:1;min-width:0;width:auto;}
 .note-toggle.active{border-color:var(--accent);background:var(--accent-wash);color:var(--accent-ink);}
 
@@ -799,7 +801,7 @@ body.hide-facing .dancer .rot-indicator{display:none;}
 .film-card.active .film-mark{color:var(--accent-ink);}
 .film-preview{
   grid-area:prev;align-self:start;width:var(--pv);
-  aspect-ratio:1;border-radius:3px;background:var(--floor);
+  aspect-ratio:1;border-radius:3px;background:var(--floor-img,none) 0 0/100% 100%,var(--floor);
   box-shadow:0 0 0 1px var(--line-strong);
   position:relative;overflow:hidden;cursor:pointer;
 }

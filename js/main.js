@@ -7,6 +7,7 @@
     stageWidthInput.value = stageSize().w;
     stageDepthInput.value = stageSize().d;
     updateCoordsUI();
+    updateFloorUI(); // js/floor.js
     updateLogoSettingsUI();
     updateSongSettingsUI();
   }
@@ -223,7 +224,7 @@
   var stageWidthInput = document.getElementById('stageWidthInput');
   var stageDepthInput = document.getElementById('stageDepthInput');
   function applyStageSizeInputs(){
-    var next = sanitizeStage({w: parseFloat(stageWidthInput.value), d: parseFloat(stageDepthInput.value)});
+    var next = sanitizeStage({w: parseFloat(stageWidthInput.value), d: parseFloat(stageDepthInput.value), floor: stageSize().floor, floorImg: stageSize().floorImg});
     stageWidthInput.value = next.w;
     stageDepthInput.value = next.d;
     if(next.w === stageSize().w && next.d === stageSize().d) return;

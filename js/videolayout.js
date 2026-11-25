@@ -697,7 +697,7 @@
       vlProps.appendChild(vlCheck(el, 'names', 'Namen über den Punkten'));
       vlProps.appendChild(vlCheck(el, 'room', 'Raumseiten (Wand, Spiegel …)'));
       var floorMode = el.floor === 'none' ? 'none' : el.floor ? 'color' : '';
-      vlProps.appendChild(vlSelectCtl({id: el.id, mode: floorMode}, 'mode', 'Boden', [['', 'Standard-Verlauf'], ['color', 'Eigene Farbe'], ['none', 'Keiner']], function(v){
+      vlProps.appendChild(vlSelectCtl({id: el.id, mode: floorMode}, 'mode', 'Boden', [['', floorLook() ? 'Wie die Bühne' : 'Standard-Verlauf'], ['color', 'Eigene Farbe'], ['none', 'Keiner']], function(v){
         vlSet(el.id, 'floor', v === 'color' ? '#241a30' : v, true);
         vlRenderProps();
       }));

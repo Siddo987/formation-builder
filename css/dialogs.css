@@ -483,6 +483,9 @@ button.video-chip:hover{border-color:var(--line-strong);}
     border:1px solid #ccc; border-radius:10px;
   }
   .step-room{position:absolute; inset:22px;}
+  /* The Bühnenboden (js/floor.js) at a third of its strength: it shows which floor, without a dark
+     one soaking the page in ink or drowning the dots. */
+  .step-room::before{content:""; position:absolute; inset:0; background:var(--floor-img,none) 0 0/100% 100%; opacity:.3;}
   .step-path{position:absolute; inset:0; width:100%; height:100%; overflow:visible;}
   .step-path polyline{fill:none; stroke:#888; stroke-width:1.5; vector-effect:non-scaling-stroke;}
   .step-path .step-path-follow{stroke-dasharray:4 3;}
