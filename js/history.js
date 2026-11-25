@@ -643,26 +643,36 @@
   function historyUndo(){ flushHistoryCapture(); if(historyCanUndo()) historyGoto(histPointer - 1); }
   function historyRedo(){ flushHistoryCapture(); if(historyCanRedo()) historyGoto(histPointer + 1); }
 
-  /* ---------- author: the account's username when signed in, else a nickname (per browser, editable) ---------- */
+  /* ---------- author: the account's username when signed in, else the name given on an edit link ---------- */
 
   var AUTHOR_KEY = 'aufstellung-author';
+  // Before #2204 every browser got a random name like „Violette Otter“. One of those doesn't count as
+  // chosen (the edit link asks instead, js/share.js askAuthorName); a random one is only made up when
+  // this browser can't store anything.
   var AUTHOR_ADJ = ['Blaue','Grüne','Rote','Gelbe','Violette','Türkise','Silberne','Goldene','Graue','Kupferne'];
   var AUTHOR_NOUN = ['Eule','Möwe','Amsel','Meise','Drossel','Krähe','Elster','Taube','Schwalbe','Natter','Robbe','Otter'];
+  var randomAuthor = AUTHOR_ADJ[Math.floor(Math.random() * AUTHOR_ADJ.length)] + ' ' + AUTHOR_NOUN[Math.floor(Math.random() * AUTHOR_NOUN.length)];
+  var authorMemory = null, authorStorable = true; // the name given in this page, for when storing it fails
   function signedInName(){ return (typeof accountName === 'string' && accountName) || null; } // js/share.js
-  function currentAuthor(){
-    if(signedInName()) return signedInName(); // #2203 — the server enforces it on commits and presence too
+  function chosenAuthor(){
     var v = null;
-    try{ v = localStorage.getItem(AUTHOR_KEY); }catch(e){}
-    if(v) return v;
-    v = AUTHOR_ADJ[Math.floor(Math.random() * AUTHOR_ADJ.length)] + ' ' + AUTHOR_NOUN[Math.floor(Math.random() * AUTHOR_NOUN.length)];
-    try{ localStorage.setItem(AUTHOR_KEY, v); }catch(e){}
-    return v;
+    try{ v = localStorage.getItem(AUTHOR_KEY); }catch(e){ authorStorable = false; }
+    var w = (v || '').split(' ');
+    if(w.length === 2 && AUTHOR_ADJ.indexOf(w[0]) !== -1 && AUTHOR_NOUN.indexOf(w[1]) !== -1) v = null;
+    return v || authorMemory;
+  }
+  function currentAuthor(){
+    // #2203 — signed in, the server enforces the username on commits and presence too
+    return signedInName() || chosenAuthor() || (authorStorable ? '' : randomAuthor);
   }
   function setCurrentAuthor(name){
-    name = (name || '').trim().slice(0, 40) || currentAuthor();
-    try{ localStorage.setItem(AUTHOR_KEY, name); }catch(e){}
+    name = (name || '').trim().slice(0, 40);
+    if(name){
+      authorMemory = name;
+      try{ localStorage.setItem(AUTHOR_KEY, name); }catch(e){}
+    }
     updateHistoryUI();
-    return name;
+    return currentAuthor();
   }
 
   /* ============================================================================================
@@ -830,4 +840,4 @@
     if(histSelected < 0) return;
     historyGoto(histSelected);
   });
-  if(histAuthorInput) histAuthorInput.addEventListener('change', function(){ setCurrentAuthor(histAuthorInput.value); });
+  if(histAuthorInput) histAuthorInput.addEventListener('change', function(){ histAuthorInput.value = setCurrentAuthor(histAuthorInput.value); });

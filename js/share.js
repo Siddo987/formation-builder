@@ -323,6 +323,7 @@ function setAccountName(name){
   accountName = name || null;
   if(typeof syncHistoryAuthor === 'function') syncHistoryAuthor();
   applyDemoUi();
+  askAuthorName(); // signed out on an edit link: the name is needed now; signed in: never
 }
 var SHARE_RIGHTS_ALL = ['edit', 'rename', 'delete', 'media', 'videos'];
 var SHARE_RIGHT_LABELS = {edit: 'bearbeiten', rename: 'umbenennen', delete: 'Bilder löschen', media: 'Lied und Logo ändern', videos: 'Videos hochladen und löschen'};
@@ -483,7 +484,7 @@ function openAccount(){
     renderAccount();
   }).catch(function(){ accountMsg('Keine Verbindung zum Server.'); });
 }
-function closeAccount(){ accountBackdrop.hidden = true; }
+function closeAccount(){ accountBackdrop.hidden = true; askAuthorName(); }
 
 // Choreos from before accounts that were never shared live only in this browser (#2204). They stay
 // listed until they are taken into the account or deleted here — never dropped silently.
@@ -637,6 +638,30 @@ accountKnown.then(function(){
   if(local) try{ localStorage.setItem(LOCAL_NOTICE_KEY, '1'); }catch(e){}
   if(accountName || local) openAccount();
 });
+
+/* ---------- Name on edit links (#2204) ----------
+   Signed out, whoever edits through a link says once per browser what their changes are called — in
+   the Verlauf, in commits and for the Bild-Sperre (js/history.js currentAuthor). Signed in it's the
+   username; view-only links and the demo never ask. */
+var nameBackdrop = document.getElementById('nameBackdrop');
+var nameInput = document.getElementById('nameInput');
+function askAuthorName(){
+  if(typeof accountKnown === 'undefined') return; // the first me.php answer asks again
+  accountKnown.then(function(){
+    var need = !!state.sharedId && !isShareReadOnly() && !accountName && !chosenAuthor() && !shareLinkPending;
+    if(need && accountBackdrop.hidden && nameBackdrop.hidden){ nameBackdrop.hidden = false; nameInput.focus(); }
+    else if(!need) nameBackdrop.hidden = true;
+  });
+}
+function submitAuthorName(){
+  if(!nameInput.value.trim()){ nameInput.focus(); return; }
+  setCurrentAuthor(nameInput.value);
+  syncHistoryAuthor();
+  nameBackdrop.hidden = true;
+}
+document.getElementById('nameOkBtn').addEventListener('click', submitAuthorName);
+nameInput.addEventListener('keydown', function(e){ if(e.key === 'Enter') submitAuthorName(); });
+document.getElementById('nameLoginBtn').addEventListener('click', function(){ nameBackdrop.hidden = true; openAccount(); });
 
 /* ---------- syncing a bound share as a commit graph -------------------------------------------
    Every edit that reaches the server is a commit (api/share/commit.php) on top of the head. If
@@ -1280,6 +1305,7 @@ function loadSharedProjectFromUrl(){
         if(sync.dirty || sync.branch){ pushUnsaved = true; blobsHydrated.then(retryPushNow, retryPushNow); }
       }else shareNeedsInitialPull = true;
       applyShareReadonlyUi(); startSharePolling(); if(typeof initHistory === 'function') initHistory();
+      askAuthorName();
     }
     return;
   }
@@ -1322,6 +1348,7 @@ function loadSharedProjectFromUrl(){
       askWhoHasTabProject();        // the reused local copy may already be open in another tab
       shareLinkPending = false;
       applyDemoUi();
+      askAuthorName();
     })
     .catch(function(err){
       console.error('Konnte geteilten Link nicht laden:', err);

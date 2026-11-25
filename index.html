@@ -904,6 +904,23 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
   </div>
 </div>
 
+<!-- Bearbeiten-Link ohne Konto (#2204, js/share.js askAuthorName): erst der Name, dann bearbeiten. Kein Schließen. -->
+<div class="modal-backdrop" id="nameBackdrop" hidden>
+  <div class="modal modal-narrow" role="dialog" aria-modal="true" aria-labelledby="nameTitle">
+    <div class="modal-header">
+      <h2 id="nameTitle">Wie heißt du?</h2>
+    </div>
+    <div class="modal-body">
+      <p class="settings-hint">Du bearbeitest diese Choreo über ihren Link. Dein Name steht im Verlauf bei deinen Änderungen und zeigt den anderen, wer gerade an welchem Bild arbeitet. Dieser Browser merkt ihn sich.</p>
+      <input type="text" id="nameInput" class="filename-input" maxlength="40" autocomplete="nickname" spellcheck="false" placeholder="Dein Name" aria-labelledby="nameTitle">
+      <div class="filename-actions">
+        <button class="btn-ghost" id="nameLoginBtn" type="button">Mit Konto anmelden</button>
+        <button class="btn-primary" id="nameOkBtn" type="button">Weiter</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="resetBackdrop" hidden>
   <div class="modal modal-narrow" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
     <div class="modal-header">
@@ -986,7 +1003,7 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
     <div class="modal-body">
       <div class="settings-row history-author-row">
         <label for="historyAuthorInput">Deine Änderungen heißen</label>
-        <input type="text" id="historyAuthorInput" class="filename-input" maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="historyAuthorHint">
+        <input type="text" id="historyAuthorInput" class="filename-input" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Dein Name" aria-describedby="historyAuthorHint">
       </div>
       <p class="settings-hint" id="historyAuthorHint" hidden></p>
       <div class="history-split">
