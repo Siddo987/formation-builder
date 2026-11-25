@@ -360,7 +360,7 @@ Restrained, exact and quiet: controls look like the ones in a professional desig
 ### Chips
 - **Tool chips** above the stage: ghost buttons and toggles (Panel White, Hairline, 5px, 28px). Checked: Selection Wash, Selection Blue border, Link Blue text and icon. On the phone they become tiles in the Werkzeuge sheet.
 - **Tempo chip** (dock, every screen): a ghost button with the tabular value ("1,00×"), 13px semibold and 28px tall on desktop, 44px tall, 64px wide and 15px on the phone; while its popover is open it takes the Selection Wash, blue border and Link Blue text. The popover rises above the dock at the right edge: − and + steps around the value (44px on the phone), the slider after them on desktop, 8px corners, Phone Menu shadow. Escape or an outside click closes it.
-- **Move chips** between Bilder: 20px squares, 4px corners, Pair Green border and wash; solid green with panel-coloured text when active. Add and speed chips are dashed until set.
+- **Move chips** between Bilder (phone Ablauf): 20px squares, 4px corners, Pair Green border and wash; solid green with panel-coloured text when active. The add chip is dashed. Tempo has no chip of its own any more: „Übergang ›“ heads the move and opens the Übergang dialog.
 - **Timeline flags:** small white tags with a hairline and a tick; the current Bild fills with Fill Blue and white text. On the phone Musik page: 20px tall, 12px text, two staggered heights by collision, tick only when there is no room.
 
 ### Inputs / Fields
@@ -387,7 +387,26 @@ Restrained, exact and quiet: controls look like the ones in a professional desig
 - **Bottom sheets:** Panel White, Strong Hairline top border, 12px top corners, grab handle, Sheet shadow, scrim behind, sliding up in 200ms.
 
 ### Bilder list (signature)
-Each Bild is a row like a layer: a floor preview with tiny dancer dots (40px on desktop, 48px on phone), the running number and section above the editable name, the mark time at the right. Hover is Field Grey, the current Bild is the Selection Wash with blue number and mark. Moves and Zwischenpositionen sit between rows as named lines and green chips, and each Bild opens into one row per bar with the bar number in a fixed tabular column.
+On the desktop the list is a **rail** (#2272): the song's bars run down one continuous vertical line.
+- **Columns:** a 34px number column (bar numbers in 10.5px tabular Muted Ink; at a Bild its bar line, "8|9", in Secondary Ink, Link Blue when current), the rail at 43px, then the content.
+- **Bild row:** min 44px. The Bild is an 18px numbered pill on the rail (Secondary Ink fill with panel text; Fill Blue when current), then a 32px floor preview and the name in 12.5px semibold. A „…“ ghost button sits over the end of the name, so the name keeps the full width. It shows on hover or keyboard focus, and under touch on the current row. It holds Umbenennen, Abschnitt (only without music), Zwischenposition einfügen, Übergang, Duplizieren and, after a hairline, Bild löschen in Danger Red with a confirmation.
+- **Bar row:** 22px, the figure name in 12px aligned with the previews.
+- **Zwischenposition:** a 12px green diamond on the rail (filled when posed) with its name in Pair Green.
+- **Rail:** 2px Strong Hairline; a leg with its own tempo widens it to 4px Pair Green, which is the only hint of a set tempo in the list. Folded runs ("13–16 · 4 Takte ohne Figur") and the bars before the first or after the last Bild show it dashed.
+- **Abschnitt heading:** sticky over its first Bild, 30px, 12.5px semibold Ink, hairline below.
+- **Hover and current:** a Bild row hovers Field Grey and the current one is the Selection Wash. The stretch between two Bilder (number column and rail) is the button to the Übergang: hover washes the move Field Grey, and while the Übergang is open the move takes the Selection Wash with a Fill Blue rail.
+- **Dragging:** the dot, the diamond, or with a mouse the whole row, can be dragged onto a bar line. A 2px Fill Blue line with a pill ("nach Takt 6") marks the target, and a small panel chip follows the pointer. Folds open when held over, and the list scrolls at its ends. Each drop is one Rückgängig step.
+- **Neues Bild:** a solid hairline button at the bottom.
+
+On the phone the same rows keep the layer look of the Ablauf (below): a 48px preview, the running number and section above the name, and the mark at the right.
+
+### Übergang dialog
+A 520px dialog, a bottom sheet on the phone, opened from the rail, from the „…“ menu, from a Drehung badge or from „Übergang ›“ in the Ablauf. From top to bottom:
+- **Route:** both Bilder with their numbers, then "n Takte · Takt a bis b".
+- **Tempo:** a segmented choice of the leg ("bis [1]", "[1] – [2]", "ab [2]"), then a ruler of exactly the move's bars. The bars are an alternating Field Grey strip with numbers under it, and the speed curve is drawn over the whole stretch, one segment per leg. The current leg is solid, with 4.5px handles; the others are dimmed. Pair Green means a leg's own curve, a dashed Muted Ink line means the standard. Zwischenpositionen are green-bordered number boxes on the strip. They drag, or step with ←/→, to another free bar line, with a green "nach Takt n" tip above.
+- **Presets:** five 52px tiles with a mini curve over the label (three columns on narrow phones). The pressed one is Pair Green, or Field Grey for Standard.
+- **Drehungen:** listed per kind, with the clockwise legend.
+- **Behaviour:** Escape, the close button and the scrim close it, the focus stays inside, and it returns to the move on the rail.
 
 ### Ablauf (signature, phone)
 The Bilder list under the stage, read as a vertical score.
