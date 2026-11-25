@@ -132,7 +132,6 @@
     nameEl.textContent = has ? state.song.name : 'Noch kein Lied';
     nameEl.classList.toggle('empty', !has);
     removeBtn.hidden = !has;
-    document.getElementById('songUploadBtn').textContent = has ? 'Anderes Lied …' : 'Lied wählen …';
   }
 
   // Chrome jumps in a VBR MP3 by the file's coarse seek table, up to 2 s off the sound played
@@ -173,7 +172,7 @@
     updateSyncBadge(); // no song, no sync badge or timeline ticks (js/marker.js)
   }
 
-  document.getElementById('songUploadBtn').addEventListener('click', function(){ document.getElementById('songInput').click(); });
+  ['songUploadBtn', 'songPickBtn'].forEach(function(id){ document.getElementById(id).addEventListener('click', function(){ document.getElementById('songInput').click(); }); });
   document.getElementById('songInput').addEventListener('change', function(e){
     var file = e.target.files[0];
     if(!file) return;
@@ -357,19 +356,16 @@
 
   /* ---------- Arbeitsbereiche: Choreo · Musik · Teilen & Export · Einstellungen ---------- */
   // Musik und Teilen & Export sind Seiten statt Dialoge. Ihre Ansichten öffnen und schließen
-  // marker.js, beats.js, music.js, export.js, share.js und videolayout.js wie bisher über hidden;
-  // hier steht nur, welche Seite zu sehen ist. Eine nicht sichtbare Seite hat keine offene Ansicht.
+  // beats.js, export.js, share.js und videolayout.js wie bisher über hidden; hier steht nur,
+  // welche Seite zu sehen ist. Eine nicht sichtbare Seite hat keine offene Ansicht.
   (function(){
     var pages = {choreo: document.getElementById('wsChoreo'), musik: document.getElementById('wsMusik'), teilen: document.getElementById('wsTeilen'), einstellungen: document.getElementById('wsEinstellungen')};
     var tabs = Array.prototype.slice.call(document.querySelectorAll('.ws-tab'));
     var vlBackdrop = document.getElementById('videoLayoutBackdrop');
-    var musikTabs = [document.getElementById('musikOpenBtn'), markerBtn, musicOnlyBtn];
-    var musikViews = [mtBackdrop, markerBackdrop, musicBackdrop];
-    var musikClose = [function(){ closeMusikView(true); }, closeMarkerModal, closeMusicModal];
-    var lastMusik = markerBtn, current = 'choreo';
+    var current = 'choreo';
 
     function leave(ws){
-      if(ws === 'musik') musikViews.forEach(function(v, i){ if(!v.hidden) musikClose[i](); });
+      if(ws === 'musik') closeMusikView(); // js/beats.js
       if(ws === 'teilen'){
         if(!vlBackdrop.hidden) closeVideoLayout();
         if(!exportBackdrop.hidden) closeExportDialog();
@@ -390,31 +386,20 @@
         document.body.dataset.ws = ws;
         tabs.forEach(function(t){ if(t.dataset.ws === ws) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
       }
-      if(ws === 'musik' && musikViews.every(function(v){ return v.hidden; })){
-        var btn = [lastMusik].concat(musikTabs).filter(function(b){ return !b.disabled && b.offsetParent !== null; })[0] || markerBtn;
-        btn.click();
-      }
+      if(ws === 'musik') openMusikView(); // js/beats.js
       if(ws === 'teilen'){
         if(shareBackdrop.hidden) openShareModal();
         if(exportBackdrop.hidden && vlBackdrop.hidden) openExportDialog();
       }
     }
-    function syncMusikTabs(){
-      musikViews.forEach(function(v, i){
-        if(!v.hidden) lastMusik = musikTabs[i];
-        musikTabs[i].setAttribute('aria-current', v.hidden ? 'false' : 'page');
-      });
-    }
-    // Whoever opens a view (a tab, Teilen, the Marke in the playbar) brings its page along.
+    // Whoever opens a view (a tab, Teilen) brings its page along.
     var mo = new MutationObserver(function(records){
       records.forEach(function(r){
         var v = r.target;
         if(v.hidden) return;
         var ws = pages.musik.contains(v) ? 'musik' : 'teilen';
         if(ws !== current) show(ws);
-        if(ws === 'musik') musikViews.forEach(function(o, i){ if(o !== v && !o.hidden) musikClose[i](); });
       });
-      syncMusikTabs();
     });
     Array.prototype.forEach.call(document.querySelectorAll('.ws .view'), function(v){ mo.observe(v, {attributes: true, attributeFilter: ['hidden']}); });
 

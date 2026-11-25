@@ -366,7 +366,7 @@
   /* ----- Bild-Marken flags (Musik page): two rows by collision; a flag with no room keeps its stick and
      shows its number again once − / + zoom in far enough ----- */
   (function(){
-    ['markerTimelineFlags', 'musicTimelineFlags'].forEach(function(id){
+    ['markerTimelineFlags'].forEach(function(id){
       var box = document.getElementById(id);
       function lay(){
         var flags = [].slice.call(box.children), w = box.clientWidth, ends = [-Infinity, -Infinity];

@@ -261,215 +261,143 @@ try { var th = localStorage.getItem('aufstellung-theme'); if (th === 'light' || 
     <div class="drawer-scrim" id="rosterScrim"></div>
   </main>
 
-  <!-- Musik: das Lied oben, darunter Takte · Marken · Anhören als Unterseiten (früher drei Dialoge) -->
+  <!-- Musik (#2275): oben das Lied mit dem einen Abspieler der Seite, darunter die Abschnitte als Liste.
+       Ein Klick klappt einen Abschnitt auf: Tanz, Name, seine Schläge, der gewählte Takt und seine Bild-Marken. -->
   <main class="ws ws-musik" id="wsMusik" aria-label="Musik" hidden>
-    <div class="ws-head">
-      <div class="song-line">
-        <svg class="ico song-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-        <span class="song-name" id="songName">Noch kein Lied</span>
-        <button class="btn-ghost" id="songUploadBtn" type="button">Lied wählen</button>
-        <input type="file" id="songInput" accept="audio/*,video/mp4,.mp4,.m4a" hidden>
-        <button class="btn-ghost danger" id="songRemoveBtn" type="button" hidden>Entfernen</button>
-        <label class="music-preroll" title="Nur auf diesem Gerät, z. B. für Bluetooth-Kopfhörer: Das Bild läuft um so viel später, und „Jetzt“ setzt Marken auf das, was gerade zu hören ist. Der Videoexport bleibt exakt.">Audio-Verzögerung <input type="number" id="audioDelayInput" class="coord-input" min="0" max="1000" step="10" value="0" inputmode="numeric" aria-label="Audio-Verzögerung in Millisekunden"> ms</label>
-      </div>
-      <nav class="sub-tabs" aria-label="Musik">
-        <button class="sub-tab" id="musikOpenBtn" type="button"><b>1</b>Takte &amp; Abschnitte</button>
-        <button class="sub-tab" id="markerBtn" type="button"><b>2</b>Bild-Marken</button>
-        <button class="sub-tab" id="musicOnlyBtn" type="button" aria-pressed="false"><b>3</b>Anhören &amp; üben</button>
-      </nav>
-    </div>
-    <section class="view" id="mtBackdrop" aria-labelledby="mtTitle" hidden>
-      <div class="view-panel vl-modal mt-modal">
-        <div class="modal-header">
-          <h2 id="mtTitle">Musik &amp; Takte</h2>
-          <button class="modal-close" hidden id="mtCloseBtn" type="button" aria-label="Schließen"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-        </div>
-        <nav class="mt-steps" aria-label="Schritte">
-          <button class="mt-step" type="button" data-step="1"><b>1</b><span>Grenzen</span></button>
-          <button class="mt-step" type="button" data-step="2"><b>2</b><span>Schläge</span></button>
-          <button class="mt-step" type="button" data-step="3"><b>3</b><span>Korrigieren</span></button>
-          <button class="mt-step" type="button" data-step="4"><b>4</b><span>Takt &amp; 1</span></button>
-          <button class="mt-step" type="button" data-step="5"><b>5</b><span>Phrasierung</span></button>
-        </nav>
-        <div class="modal-body mt-body">
-          <div class="mt-guide">
-            <p class="mt-guide-text" id="mtGuide"></p>
-            <p class="mt-note" id="mtNote" role="status" aria-live="polite"></p>
-            <button class="btn-ghost mt-next" id="mtNextBtn" type="button"></button>
-          </div>
-          <div class="mt-waves">
-            <canvas class="mt-overview" id="mtOverview" aria-label="Das ganze Lied – tippen springt dorthin"></canvas>
-            <canvas class="mt-lupe" id="mtLupe" tabindex="0" aria-label="Lupe: die Sekunden um die Abspielposition" aria-describedby="mtKeys"></canvas>
-          </div>
-          <div class="mt-transport">
-            <button class="btn-play btn-play--sm" id="mtPlayBtn" type="button" aria-label="Abspielen" aria-keyshortcuts="Space">
-              <span class="icon-play" id="mtIconPlay"></span>
-              <span class="icon-pause" id="mtIconPause" hidden><i></i><i></i></span>
+    <section class="view mk" id="musikView" aria-label="Musik" hidden>
+      <div class="mk-card mk-top">
+        <div class="mk-bar">
+          <span class="mk-song">
+            <svg class="ico song-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            <span class="song-name" id="songName">Noch kein Lied</span>
+            <span class="mk-dur" id="songDur"></span>
+          </span>
+          <span class="mk-pop-wrap mk-song-menu">
+            <button class="btn-ghost btn-icon-only" id="songMenuBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="songMenu" aria-label="Lied ersetzen, entfernen, Verzögerung" title="Lied ersetzen, entfernen, Verzögerung"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+            <span class="mk-pop mk-menu" id="songMenu">
+              <button class="mk-menu-item" id="songUploadBtn" type="button">Lied ersetzen …</button>
+              <label class="mk-menu-field music-preroll" title="Nur auf diesem Gerät, z. B. für Bluetooth-Kopfhörer: Das Bild läuft um so viel später, und „Jetzt“ setzt Marken auf das, was gerade zu hören ist. Der Videoexport bleibt exakt.">Audio-Verzögerung <input type="number" id="audioDelayInput" class="coord-input" min="0" max="1000" step="10" value="0" inputmode="numeric" aria-label="Audio-Verzögerung in Millisekunden"> ms</label>
+              <button class="mk-menu-item mk-edit-only" id="beatSnapAllBtn" type="button" hidden>Alle Bild-Marken auf Taktgrenzen rücken</button>
+              <button class="mk-menu-item danger mk-edit-only" id="mtResetBtn" type="button">Abschnitte und Takte zurücksetzen …</button>
+              <button class="mk-menu-item danger" id="songRemoveBtn" type="button">Lied entfernen …</button>
+            </span>
+          </span>
+          <input type="file" id="songInput" accept="audio/*,video/mp4,.mp4,.m4a" hidden>
+          <button class="btn-primary" id="songPickBtn" type="button">Lied wählen …</button>
+          <span class="mk-player">
+            <button class="btn-play" id="musicPlayBtn" type="button" aria-label="Abspielen" aria-keyshortcuts="Space">
+              <span class="icon-play" id="musicIconPlay"></span>
+              <span class="icon-pause" id="musicIconPause" hidden><i></i><i></i></span>
             </button>
-            <span class="marker-time" id="mtTime">0:00 / 0:00</span>
-            <button class="btn-ghost marker-toggle-btn" id="mtClickBtn" type="button" aria-pressed="false">Klicks</button>
-          </div>
-          <div class="mt-panel" data-step="1">
-            <button class="btn-ghost btn-accent mt-big" id="mtCutBtn" type="button" aria-keyshortcuts="G">Grenze hier <kbd>G</kbd></button>
-            <button class="btn-ghost" id="mtFindCutsBtn" type="button" title="Eine KI hört das Lied durch, setzt die Grenzen dort, wo der Tanz wechselt, und schlägt je Abschnitt den Tanz vor. Danach prüfen und korrigieren.">Grenzen erkennen lassen</button>
-            <span class="mt-info" id="mtCutInfo"></span>
-            <button class="btn-ghost danger" id="mtCutDelBtn" type="button" aria-keyshortcuts="Delete" hidden>Grenze entfernen</button>
-          </div>
-          <div class="mt-panel" data-step="2">
-            <button class="btn-ghost btn-accent mt-big" id="mtDetectBtn" type="button">Schläge erkennen</button>
-            <progress id="mtProgress" max="1" value="0" hidden></progress>
-          </div>
-          <div class="mt-panel" data-step="3">
-            <div class="mt-row">
-              <span class="mt-info" id="mtShiftInfo"></span>
-              <span class="mt-shift" role="group" aria-labelledby="mtShiftInfo">
-                <button class="btn-ghost" type="button" data-shift="-0.05" aria-label="50 ms früher">−50 ms</button>
-                <button class="btn-ghost" type="button" data-shift="-0.01" aria-label="10 ms früher" aria-keyshortcuts="Shift+ArrowLeft">−10 ms</button>
-                <button class="btn-ghost" type="button" data-shift="0.01" aria-label="10 ms später" aria-keyshortcuts="Shift+ArrowRight">+10 ms</button>
-                <button class="btn-ghost" type="button" data-shift="0.05" aria-label="50 ms später">+50 ms</button>
+            <span class="mk-time"><input type="text" class="mk-time-input" id="musicStartInput" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Abspielposition (m:ss) – eine Zeit eintippen springt dorthin"><span id="musicDurOut"></span></span>
+            <button class="btn-ghost marker-toggle-btn" id="beatClickBtn" type="button" aria-pressed="false" disabled>Klicks</button>
+            <span class="mk-pop-wrap">
+              <button class="btn-ghost mk-tempo-btn" id="musicTempoBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="musicTempoPop" title="Tempo, Vorlauf, am nächsten Bild anhalten"><span class="mk-long">Tempo</span>1,0×</button>
+              <span class="mk-pop mk-tempo" id="musicTempoPop">
+                <span class="mk-pop-label" id="musicRateLabel">Geschwindigkeit</span>
+                <span class="music-rate-row">
+                  <input type="range" id="musicRateSlider" min="0" max="100" value="50" aria-labelledby="musicRateLabel">
+                  <label class="music-rate-readout"><input type="text" id="musicRateInput" class="music-rate-input" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Geschwindigkeit als Zahl" title="Geschwindigkeit eingeben (0,25 bis 2,0)"><span class="marker-time">×</span></label>
+                  <button class="btn-ghost" id="musicRateResetBtn" type="button">1,0×</button>
+                </span>
+                <label class="music-preroll">Vorlauf <input type="number" id="musicPrerollInput" class="coord-input" min="0" max="60" step="1" value="0" inputmode="numeric" aria-label="Vorlauf in Sekunden vor einem Bild oder Abschnitt"> s vor Bild oder Abschnitt</label>
+                <label class="music-stop-toggle"><input type="checkbox" id="musicStopAtNext"> Am nächsten Bild anhalten</label>
               </span>
-            </div>
-            <div class="mt-row">
-              <span class="mt-info" id="mtBeatInfo"></span>
-              <button class="btn-ghost" id="mtBeatAddBtn" type="button" aria-keyshortcuts="S">Schlag hier setzen <kbd>S</kbd></button>
-              <button class="btn-ghost danger" id="mtBeatDelBtn" type="button" aria-keyshortcuts="Delete" hidden>Schlag löschen <kbd>Entf</kbd></button>
-              <button class="btn-ghost" id="mtBeatOneBtn" type="button" aria-keyshortcuts="1" hidden></button>
-            </div>
-          </div>
-          <div class="mt-panel" data-step="4">
-            <button class="btn-ghost btn-accent mt-big" id="mtOneBtn" type="button" aria-keyshortcuts="1">Das ist die 1 <kbd>1</kbd></button>
-            <span class="mt-info" id="mtOneInfo"></span>
-          </div>
-          <div class="mt-panel" data-step="5">
-            <label class="mt-info" for="mtPhrase" id="mtPhraseLabel"></label>
-            <input type="text" class="mt-phrase" id="mtPhrase" maxlength="16" spellcheck="false" autocomplete="off" enterkeyhint="next" placeholder="Phrasierung, z. B. QQS+">
-            <input type="text" class="mt-phrase mt-figure" id="mtFigure" maxlength="80" autocomplete="off" enterkeyhint="next" placeholder="Figur, z. B. Natural Turn" aria-label="Figur in diesem Takt">
-            <button class="btn-ghost" id="mtFillBtn" type="button" aria-keyshortcuts="Control+Enter" title="Für alle folgenden leeren Takte des Abschnitts übernehmen (Strg + Enter)">Auch für die leeren danach</button>
-          </div>
-          <p class="settings-hint mt-keys" id="mtKeys"></p>
-          <div class="mt-secs" id="mtSecs" role="list" aria-label="Abschnitte"></div>
+            </span>
+            <span class="mk-pop-wrap mk-keys-wrap">
+              <button class="btn-ghost btn-icon-only mk-q" id="musikKeysBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="musikKeys" aria-label="Tastenkürzel" title="Tastenkürzel">?</button>
+              <span class="mk-pop mk-keys" id="musikKeys">
+                <dl class="help-list">
+                  <dt>Leertaste</dt><dd>abspielen, anhalten</dd>
+                  <dt>← →</dt><dd>Schlag davor, danach (ohne offenen Abschnitt: 1 s)</dd>
+                  <dt>Umschalt + ← →</dt><dd>alle Schläge des Abschnitts 10 ms früher, später; eine gewählte Grenze 0,1 s</dd>
+                  <dt>1</dt><dd>das ist die 1 (beim Hören oder der gewählte Schlag)</dd>
+                  <dt>Umschalt + 1</dt><dd>ab hier neu zählen</dd>
+                  <dt>S</dt><dd>Schlag an der Abspielposition setzen</dd>
+                  <dt>G</dt><dd>Grenze an der Abspielposition</dd>
+                  <dt>Entf</dt><dd>gewählten Schlag oder gewählte Grenze entfernen</dd>
+                  <dt>Grenze ziehen</dt><dd>verschiebt sie, Rechtsklick entfernt sie</dd>
+                  <dt>Mausrad</dt><dd>über den Schlägen: zoomen, mit Umschalt verschieben</dd>
+                  <dt>Enter, Tab</dt><dd>in Phrasierung und Figur: nächster Takt; Strg + Enter: auch für die leeren danach</dd>
+                  <dt>Esc</dt><dd>Abschnitt zuklappen</dd>
+                </dl>
+              </span>
+            </span>
+          </span>
         </div>
-        <div class="vl-footer mt-footer">
-          <button class="btn-ghost btn-icon-only" id="mtUndoBtn" type="button" aria-label="Rückgängig (Strg+Z)" title="Rückgängig (Strg+Z)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-1"/></svg></button>
-          <button class="btn-ghost btn-icon-only" id="mtRedoBtn" type="button" aria-label="Wiederholen (Strg+Umschalt+Z)" title="Wiederholen (Strg+Umschalt+Z)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h1"/></svg></button>
-          <button class="btn-ghost danger" id="mtResetBtn" type="button">Alles zurücksetzen</button>
-          <button class="btn-ghost" id="mtDoneBtn" type="button">Weiter zu den Bild-Marken</button>
-        </div>
+        <p class="mk-empty" id="songEmptyHint">Mit dem Lied laufen die Bilder im Takt. Hier legst du dann Abschnitte, Takte und Bild-Marken fest.</p>
+        <canvas class="mk-strip" id="mtOverview" aria-label="Das ganze Lied mit seinen Abschnitten – ein Klick springt dorthin, Grenzen lassen sich ziehen"></canvas>
       </div>
-    </section>
-    <section class="view" id="markerBackdrop" aria-labelledby="markerTitle" hidden>
-      <div class="view-panel modal-wide">
-        <div class="modal-header">
-          <h2 id="markerTitle">Bild-Marken</h2>
-          <button class="modal-close" hidden id="markerCloseBtn" type="button" aria-label="Schließen"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-        </div>
-        <div class="modal-body">
-          <p class="settings-hint" id="markerNoSongHint">Wähl oben ein Lied, dann bekommt hier jedes Bild seinen Zeitpunkt im Lied.</p>
 
-          <div id="markerSongArea" hidden>
-            <section class="settings-section">
-              <div class="settings-row" style="justify-content:space-between;">
-                <h3 style="margin:0;">Vorhören</h3>
-                <span class="sync-badge" id="syncBadge" hidden>Synchronisation aktiv</span>
+      <div class="mk-card mk-list" id="mkList">
+        <div class="mk-head">
+          <h2>Abschnitte</h2>
+          <span class="mk-sum" id="musikStatus"></span>
+          <span class="mk-pop-wrap mk-detect-wrap mk-edit-only">
+            <button class="btn-ghost mk-detect-toggle" id="mkDetectBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="mkDetect">Erkennen</button>
+            <span class="mk-detect" id="mkDetect">
+              <button class="btn-ghost" id="mtFindCutsBtn" type="button" title="Eine KI hört das Lied durch, setzt die Grenzen dort, wo der Tanz wechselt, und schlägt je Abschnitt den Tanz vor.">Grenzen erkennen lassen</button>
+              <button class="btn-ghost" id="mtDetectBtn" type="button" title="Eine KI hört die Schläge und Taktanfänge und schlägt je Abschnitt die 1 vor. Das Lied bleibt dabei auf diesem Gerät.">Schläge erkennen</button>
+            </span>
+          </span>
+        </div>
+        <progress class="mk-progress" id="mtProgress" max="1" value="0" hidden></progress>
+        <p class="mk-note" id="mtNote" role="status" aria-live="polite"></p>
+        <p class="marker-warning mk-warning" id="markerOrderWarning" hidden></p>
+        <div class="mk-cols" aria-hidden="true"><span></span><span>Abschnitt</span><span>Zeit</span><span>Tanz</span><span class="r">Schläge je Takt</span><span class="r">Takte</span><span class="r">Bilder</span><span></span></div>
+        <div class="mk-secs" id="mtSecs"></div>
+
+        <!-- Der aufgeklappte Abschnitt: ein Block, den js/beats.js unter die offene Zeile hängt -->
+        <div class="mk-x" id="mkEdit" hidden>
+          <div class="mk-x-in">
+            <div class="mk-x-main">
+              <div class="mk-fields">
+                <label class="mk-f">Tanz <select id="mkDance"></select></label>
+                <label class="mk-f">Eigener Name <input type="text" id="mkName" maxlength="40" spellcheck="false" autocomplete="off" placeholder="wie der Tanz" title="Name des Abschnitts in Bildern, Ablauf, PDF und Video – leer: der Tanz"></label>
+                <label class="mk-f">Schläge je Takt <input type="number" id="mkPer" class="mk-num" min="1" max="12" step="1" inputmode="numeric"></label>
               </div>
-              <div class="settings-row">
-                <button class="btn-play btn-play--sm" id="markerPlayBtn" type="button" aria-label="Abspielen">
-                  <span class="icon-play" id="markerIconPlay"></span>
-                  <span class="icon-pause" id="markerIconPause" hidden><i></i><i></i></span>
-                </button>
-                <span class="marker-time" id="markerTimeReadout">0:00 / 0:00</span>
-                <button class="btn-ghost marker-toggle-btn" id="beatClickBtn" type="button" aria-pressed="false" disabled>Klicks</button>
-                <span class="marker-zoom">
-                  <button class="btn-ghost marker-nudge-btn" id="markerZoomOutBtn" type="button" aria-label="Zeitleiste herauszoomen" title="Herauszoomen">−</button>
-                  <button class="btn-ghost marker-nudge-btn" id="markerZoomInBtn" type="button" aria-label="Zeitleiste hineinzoomen" title="Hineinzoomen (auch Mausrad über der Zeitleiste)">+</button>
+              <div class="mk-wave">
+                <canvas class="mk-wave-cv" id="mtLupe" tabindex="0" aria-label="Die Schläge des Abschnitts – antippen wählt einen Schlag, die Fähnchen sind die Bild-Marken"></canvas>
+                <div class="marker-timeline-flags mk-flags" id="markerTimelineFlags"></div>
+              </div>
+              <div class="mk-xrow">
+                <span class="mk-chip" id="mkTempo"></span>
+                <span class="mk-zoom">
+                  <button class="btn-ghost btn-icon-only" id="markerZoomOutBtn" type="button" aria-label="Herauszoomen" title="Herauszoomen (auch Mausrad)"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6"/></svg></button>
+                  <button class="btn-ghost btn-icon-only" id="markerZoomInBtn" type="button" aria-label="Hineinzoomen" title="Hineinzoomen (auch Mausrad)"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6"/><path d="M11 8v6"/></svg></button>
+                </span>
+                <span class="mk-sp"></span>
+                <span class="mk-edit-only mk-btns">
+                  <button class="btn-ghost" id="mtCutBtn" type="button" aria-keyshortcuts="G" title="Neue Grenze an der Abspielposition (G)">Grenze hier</button>
+                  <button class="btn-ghost danger" id="mtCutDelBtn" type="button" title="Dieser Abschnitt gehört dann zum vorigen">Grenze davor entfernen</button>
+                  <button class="btn-ghost" id="mkRedetectBtn" type="button">Schläge neu erkennen</button>
                 </span>
               </div>
-              <div class="marker-timeline" id="markerTimeline">
-                <div class="marker-timeline-bar">
-                  <canvas class="marker-timeline-wave" id="markerTimelineWave" aria-hidden="true"></canvas>
-                  <div class="marker-timeline-played" id="markerTimelinePlayed"></div>
-                  <canvas class="marker-timeline-beats" id="markerTimelineBeats" aria-hidden="true"></canvas>
-                  <div class="marker-timeline-head" id="markerTimelineHead"></div>
-                </div>
-                <div class="marker-timeline-flags" id="markerTimelineFlags"></div>
+              <div class="mk-xrow mk-edit-only" id="mkBeatRow">
+                <span class="mk-sel" id="mtBeatInfo"></span>
+                <button class="btn-ghost" id="mtBeatDelBtn" type="button" aria-keyshortcuts="Delete" title="Schlag löschen (Entf)">Löschen</button>
+                <button class="btn-ghost" id="mtOneBtn" type="button" aria-keyshortcuts="1" title="Ab diesem Schlag zählen die Takte (1) – beim Hören drücken geht auch"></button>
+                <button class="btn-ghost" id="mtRestartBtn" type="button" aria-keyshortcuts="Shift+1" title="Die Takte davor bleiben, ab hier zählt die App neu (Umschalt + 1)" hidden>Ab hier neu zählen</button>
+                <button class="btn-ghost" id="mtBeatAddBtn" type="button" aria-keyshortcuts="S" title="Schlag an der Abspielposition setzen (S)">Schlag hier setzen</button>
+                <span class="mk-sp"></span>
+                <span class="mk-shift" role="group" aria-label="Alle Schläge des Abschnitts verschieben">
+                  <span class="mk-muted">Alle</span>
+                  <button class="btn-ghost" type="button" data-shift="-0.01" aria-keyshortcuts="Shift+ArrowLeft" title="Alle Schläge des Abschnitts 10 ms früher (mit Umschalt 50 ms)">früher</button>
+                  <button class="btn-ghost" type="button" data-shift="0.01" aria-keyshortcuts="Shift+ArrowRight" title="Alle Schläge des Abschnitts 10 ms später (mit Umschalt 50 ms)">später</button>
+                </span>
               </div>
-              <p class="settings-hint"><span class="hint-mouse">Klick in die Zeitleiste springt an die Stelle. Nummerierte Fähnchen sind gesetzte Marken – zum Verschieben ziehen. − und + (oder das Mausrad über der Zeitleiste) zoomen an die Stelle, seitlich wischen oder Shift + Mausrad verschiebt.</span><span class="hint-touch">Tippen in die Zeitleiste springt an die Stelle. Nummerierte Fähnchen sind gesetzte Marken – zum Verschieben ziehen. − und + zoomen an die Stelle, seitlich wischen verschiebt.</span> Ein Bild sitzt immer auf einer Taktgrenze („T. 12|13“: zwischen Takt 12 und 13), außerhalb der Takte auf einem Schlag – auch „Jetzt“ und eine getippte Zeit rasten dort ein, − / + rücken von Taktgrenze zu Taktgrenze. Bei einer Zwischenposition rückt − / + um 0,01 s.</p>
-            </section>
-
-            <section class="settings-section">
-              <h3>Takte</h3>
-              <p class="settings-hint" id="musikStatus"></p>
-              <div class="settings-row">
-                <button class="btn-ghost" id="beatSnapAllBtn" type="button" hidden>Alle Marken auf Schläge rücken</button>
+              <div class="mk-xrow mk-bar-row" id="mkBarRow">
+                <label class="mk-sel" for="mtPhrase" id="mtPhraseLabel"></label>
+                <input type="text" class="mt-phrase" id="mtPhrase" maxlength="16" spellcheck="false" autocomplete="off" enterkeyhint="next" placeholder="Phrasierung, z. B. QQS+">
+                <input type="text" class="mt-figure" id="mtFigure" maxlength="80" autocomplete="off" enterkeyhint="next" placeholder="Figur, z. B. Natural Turn" aria-label="Figur in diesem Takt">
+                <button class="btn-ghost mk-edit-only" id="mtFillBtn" type="button" aria-keyshortcuts="Control+Enter" title="Für alle folgenden leeren Takte des Abschnitts übernehmen (Strg + Enter)">Auch für die leeren danach</button>
               </div>
-              <p class="settings-hint" id="beatStatus" aria-live="polite"></p>
-            </section>
-
-            <section class="settings-section">
-              <h3>Bilder</h3>
-              <p class="settings-hint">Bild 1 ist die Startaufstellung. Jedes weitere Bild ist das Ende seines Abschnitts und zugleich der Anfang des nächsten: Seine Marke ist der Moment, in dem alle dort ankommen.</p>
-              <p class="settings-hint">Bilder ohne Marke verteilt die Wiedergabe gleichmäßig: zwischen zwei Marken auf die Zeit dazwischen, vor der ersten ab 0:00, nach der letzten bis zum Liedende. Grau steht, wo sie dann landen.</p>
-              <p class="marker-warning" id="markerOrderWarning" hidden></p>
-              <div class="marker-list" id="markerList"></div>
-            </section>
-          </div>
-        </div>
-      </div>
-    </section>
-    <section class="view" id="musicBackdrop" aria-labelledby="musicTitle" hidden>
-      <div class="view-panel modal-wide">
-        <div class="modal-header">
-          <h2 id="musicTitle">Anhören &amp; üben</h2>
-          <button class="modal-close" hidden id="musicCloseBtn" type="button" aria-label="Schließen"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-        </div>
-        <div class="modal-body">
-          <p class="settings-hint" id="musicNoSongHint">Wähl oben ein Lied.</p>
-
-          <div id="musicSongArea" hidden>
-            <section class="settings-section">
-              <div class="settings-row">
-                <button class="btn-play btn-play--sm" id="musicPlayBtn" type="button" aria-label="Musik abspielen">
-                  <span class="icon-play" id="musicIconPlay"></span>
-                  <span class="icon-pause" id="musicIconPause" hidden><i></i><i></i></span>
-                </button>
-                <span class="marker-time" id="musicTimeReadout">0:00 / 0:00</span>
-                <span class="music-current">Gerade: <strong id="musicCurrentBild">–</strong></span>
-              </div>
-              <div class="marker-timeline" id="musicTimeline">
-                <div class="marker-timeline-bar">
-                  <div class="marker-timeline-played" id="musicTimelinePlayed"></div>
-                  <div class="marker-timeline-head" id="musicTimelineHead"></div>
-                </div>
-                <div class="marker-timeline-flags" id="musicTimelineFlags"></div>
-              </div>
-              <p class="settings-hint">Die Bühne bleibt stehen — nur das Lied läuft. Klick in die Zeitleiste springt an die Stelle.</p>
-            </section>
-
-            <section class="settings-section">
-              <h3>Geschwindigkeit</h3>
-              <div class="settings-row music-rate-row">
-                <input type="range" id="musicRateSlider" min="0" max="100" value="50" aria-label="Geschwindigkeit des Lieds">
-                <label class="music-rate-readout"><input type="text" id="musicRateInput" class="music-rate-input" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Geschwindigkeit als Zahl" title="Geschwindigkeit eingeben (0,25 bis 2,0)"><span class="marker-time">×</span></label>
-                <button class="btn-ghost marker-now-btn" id="musicRateResetBtn" type="button">1,0×</button>
-              </div>
-              <p class="settings-hint">0,5× bis 2,0× vom Original per Regler, als Zahl ab 0,25× — derselbe Wert wie „Tempo“ in der Abspielleiste.</p>
-            </section>
-
-            <section class="settings-section">
-              <h3>Start bei</h3>
-              <div class="settings-row">
-                <input type="text" class="marker-time-input" id="musicStartInput" inputmode="decimal" placeholder="0:00.0" aria-label="Startzeit (m:ss)">
-                <button class="btn-ghost marker-now-btn" id="musicStartBtn" type="button"><svg class="ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4.5v15l12.5-7.5Z" fill="currentColor"/></svg><span>Abspielen</span></button>
-              </div>
-              <label class="music-stop-toggle"><input type="checkbox" id="musicStopAtNext"> Am nächsten Marker anhalten</label>
-            </section>
-
-            <section class="settings-section">
-              <h3>Ab Marker eines Bildes</h3>
-              <label class="music-preroll">Vorlauf <input type="number" id="musicPrerollInput" class="coord-input" min="0" max="60" step="1" value="0" inputmode="numeric" aria-label="Vorlauf in Sekunden vor dem Marker"> s vor dem Marker</label>
-              <p class="settings-hint" id="musicNoMarkersHint" hidden>Noch keine Bilder mit Marker — Zeitpunkte setzt du unter „Bild-Marken“.</p>
-              <div class="marker-list" id="musicMarkerList"></div>
-            </section>
+            </div>
+            <div class="mk-x-side">
+              <h3>Bild-Marken in diesem Abschnitt</h3>
+              <div class="mk-bl" id="markerList"></div>
+              <button class="btn-ghost mk-play-sec" id="mkPlaySecBtn" type="button"><svg class="ico" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4.5v15l12.5-7.5Z" fill="currentColor"/></svg><span>Abschnitt abspielen</span></button>
+            </div>
           </div>
         </div>
       </div>

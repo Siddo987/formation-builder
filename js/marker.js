@@ -1,23 +1,13 @@
 "use strict";
 
-/* ---------- marker modal: link formations to timestamps in the song ---------- */
+/* ---------- Bild-Marken: each Bild's moment in the song ----------
+   On the Musik page (#2275, js/beats.js draws it) the open Abschnitt lists its Bilder and shows them as
+   flags over its beats; the dock's timeline and the Bilder list (js/formations.js) move them too. */
 
-  var markerBtn = document.getElementById('markerBtn');
-  var markerBackdrop = document.getElementById('markerBackdrop');
-  var markerCloseBtn = document.getElementById('markerCloseBtn');
-  var markerNoSongHint = document.getElementById('markerNoSongHint');
-  var markerSongArea = document.getElementById('markerSongArea');
-  var markerPlayBtn = document.getElementById('markerPlayBtn');
-  var markerIconPlay = document.getElementById('markerIconPlay');
-  var markerIconPause = document.getElementById('markerIconPause');
-  var markerTimeReadout = document.getElementById('markerTimeReadout');
-  var markerTimelineEl = document.getElementById('markerTimeline');
-  var markerTimelinePlayed = document.getElementById('markerTimelinePlayed');
+  var markerBackdrop = document.getElementById('musikView'); // the Musik page; other files ask whether it is open
   var markerTimelineFlags = document.getElementById('markerTimelineFlags');
-  var markerTimelineHead = document.getElementById('markerTimelineHead');
   var markerListEl = document.getElementById('markerList');
   var markerOrderWarning = document.getElementById('markerOrderWarning');
-  var syncBadge = document.getElementById('syncBadge');
   var scrubTicksEl = document.getElementById('scrubTicks');
 
   // m:ss.s — with digits = 2 to the hundredth, as the marks are kept (#2091).
@@ -46,7 +36,6 @@
   var dockZoomBtns = [document.getElementById('dockZoomOutBtn'), document.getElementById('dockZoomInBtn')];
   function updateSyncBadge(){
     var sync = isSyncActive();
-    syncBadge.hidden = !sync;
     document.getElementById('playScrub').classList.toggle('synced', sync); // room for sections, bars and waveform
     // Every Bild as a numbered mark on the dock's timeline: in sync where it is in the song (#2054),
     // unmarked ones outlined where playback spreads them; without the song one equal stretch per move.
@@ -114,7 +103,7 @@
     state.formations[idx].time = snapTime(t);
     selectFormation(idx); // js/formations.js — saves, and list and stage show it there
     updateSyncBadge();
-    if(!markerBackdrop.hidden){ renderMarkerList(); renderMarkerTimeline(); updateMarkerWarnings(); }
+    refreshMarks();
   }
   // On a timeline a Bild may go anywhere in the song, just not onto the spot of another one.
   function bildMarkFree(idx, t, shown){
@@ -141,7 +130,12 @@
     selectFormation(pos); // js/formations.js — saves, and list and stage show it there
     revealFilmCard(pos); // js/formations.js — its new place in the list
     updateSyncBadge();
-    if(!markerBackdrop.hidden){ renderMarkerList(); renderMarkerTimeline(); updateMarkerWarnings(); }
+    refreshMarks();
+  }
+  // The Musik page and the warnings after a mark changed.
+  function refreshMarks(){
+    updateMarkerWarnings();
+    renderMusikView(); // js/beats.js
   }
   // The move (index of the Bild it leaves) that song time t falls in, or -1.
   function moveAtTime(times, t){
@@ -179,7 +173,7 @@
     dst.splice(pos, 0, b);
     enterBetweenEdit(k, pos); // js/formations.js — saves, and list and stage show it there
     revealFilmCard(k, pos);
-    if(!markerBackdrop.hidden){ renderMarkerList(); updateMarkerWarnings(); }
+    refreshMarks();
   }
   // Pointer drag of el (a number at pctOf(time) % across) — onto the bar line or beat nearest the
   // pointer (bildSnap, js/beats.js). A press that doesn't move 4 px stays a click. bw: instead of
@@ -198,12 +192,13 @@
       el.textContent = label + ' · ' + (barLineLabel(t) || formatTime(t, 2));
     }
     function end(ev){
+      el.classList.remove('dragging'); // the flags are drawn again right after
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', end);
       el.removeEventListener('pointercancel', end);
       if(t === null){ if(ev.type === 'pointerup') click(); }
       else if(ev.type === 'pointerup'){ if(bw) moveBetweenTo(bw.f, bw.b, t); else moveBildTo(idx, t); }
-      else{ updateSyncBadge(); if(!markerBackdrop.hidden) renderMarkerTimeline(); }
+      else{ updateSyncBadge(); renderMarkerFlags(); }
     }
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', end);
@@ -226,204 +221,159 @@
 
   // Time markers should climb in Bild order. When they don't — hand-entered out of sequence, or a
   // filmstrip reorder scrambled them — sync playback jumps around between Bilder (syncWaypoints()
-  // sorts by time, not by Bild index). We don't block it, just flag it: a banner + red rows here,
-  // and a dot on the toolbar Marker button so it shows with the modal closed.
+  // sorts by time, not by Bild index). We don't block it, just flag it: a banner and red rows on the
+  // Musik page, and a dot on its tab (css/app.css) so it shows from every page.
   function updateMarkerWarnings(){
-    var issues = markerOrderIssues();
-    var bad = {};
-    issues.forEach(function(is){ bad[is.idx] = true; });
-    if(markerListEl){
-      // Unmarked Bilder show in grey where sync playback spreads them to (syncTimes, js/stage.js).
-      var times = isSyncActive() ? syncTimes() : [];
-      Array.prototype.forEach.call(markerListEl.querySelectorAll('.marker-row:not(.marker-row--between)'), function(row, i){
-        row.classList.toggle('marker-row--warn', !!bad[i]);
-        row.querySelector('.marker-time-input').placeholder = times[i] != null ? formatTime(times[i], 2) : 'mm:ss';
-        var bar = row.querySelector('.marker-bar'), label = barLineLabel(formationTime(state.formations[i])); // js/beats.js (#2180)
-        bar.textContent = label;
-        bar.title = label ? 'Taktgrenze: Takt davor | Takt danach' : '';
-      });
-      // A Zwischenposition's time is a share of its move (sanitizeBetweenAt), so it follows its Bilder.
-      Array.prototype.forEach.call(markerListEl.querySelectorAll('.marker-row--between'), function(row){
-        var fIdx = +row.dataset.f, bIdx = +row.dataset.b, b = ((state.formations[fIdx] || {}).betweens || [])[bIdx];
-        if(!b || fIdx >= state.formations.length - 1) return;
-        var span = betweenTimeSpan(fIdx), at = sanitizeBetweenAt(b.at), input = row.querySelector('.marker-time-input');
-        input.value = at === null ? '' : formatBetweenAt(fIdx, at);
-        input.placeholder = formatBetweenAt(fIdx, betweenTimes(fIdx)[bIdx]);
-        var holder = typeof bildLockHolder === 'function' ? bildLockHolder(state.formations[fIdx].id) : null; // #2076
-        input.disabled = row.querySelector('.marker-now-btn').disabled = !span || !!holder;
-        Array.prototype.forEach.call(row.querySelectorAll('.marker-nudge-btn'), function(btn){ btn.disabled = input.disabled; });
-        row.querySelector('.marker-clear-btn').hidden = at === null || !!holder;
-        row.title = holder ? (holder.author || 'Jemand') + ' bearbeitet gerade dieses Bild' : span ? '' : 'Erst den beiden Bildern drumherum eine Zeitmarke geben';
-      });
-    }
-    if(markerBtn){
-      markerBtn.classList.toggle('has-warning', issues.length > 0);
-      markerBtn.title = issues.length ? 'Zeitmarken nicht in Bild-Reihenfolge' : '';
-    }
-    if(markerOrderWarning){
-      if(issues.length){
-        var f = issues[0];
-        markerOrderWarning.textContent = 'Zeitmarken sind nicht in Bild-Reihenfolge — die Wiedergabe '
-          + 'springt dann zwischen den Bildern. Bild ' + (f.idx + 1) + ' hat keinen späteren Zeitpunkt '
-          + 'als Bild ' + (f.prevIdx + 1) + '.';
-        markerOrderWarning.hidden = false;
-      }else{
-        markerOrderWarning.hidden = true;
-      }
-    }
+    var issues = markerOrderIssues(), f = issues[0];
+    markerOrderWarning.hidden = !f;
+    if(f) markerOrderWarning.textContent = 'Zeitmarken sind nicht in Bild-Reihenfolge — die Wiedergabe springt dann zwischen den Bildern. Bild '
+      + (f.idx + 1) + ' hat keinen späteren Zeitpunkt als Bild ' + (f.prevIdx + 1) + '.';
+    if(!markerBackdrop.hidden) renderMarkerList();
     updateSyncBadge();
   }
 
+  /* The open Abschnitt's Bilder (mtOpenSec, js/beats.js): those whose moment lies in it — their own
+     mark, or in grey where playback spreads them (syncTimes) — each followed by its Zwischenpositionen.
+     Pressing a row opens its controls (time, − / +, Jetzt, remove) and moves the play position there;
+     ▶ plays the song from it. */
+  var markerSel = null; // the open row: 'b3' for Bild index 3, 'z3.0' for its first Zwischenposition
   function renderMarkerList(){
+    var sec = typeof mtOpenSec === 'function' ? mtOpenSec() : null, times = syncTimes(), bad = {}, count = 0;
     markerListEl.innerHTML = '';
-    var lastCategory = '';
+    markerCurrent = -1;
+    if(!sec) return;
+    var cuts = music().secs.map(function(s){ return {t: s.start}; });
+    markerOrderIssues().forEach(function(is){ bad[is.idx] = true; });
     state.formations.forEach(function(f, idx){
-      // Tanzgrenzen wie in der Schritte-PDF: Überschrift, wo ein neuer Abschnitt beginnt (#2066).
-      var cat = categoryLabelAt(idx);
-      if(cat && cat !== lastCategory){
-        var head = document.createElement('div');
-        head.className = 'marker-section';
-        head.textContent = cat;
-        markerListEl.appendChild(head);
-      }
-      lastCategory = cat;
-      var row = document.createElement('div');
-      row.className = 'marker-row';
-
-      var badge = document.createElement('span');
-      badge.className = 'marker-badge';
-      badge.textContent = String(idx+1).padStart(2,'0');
-
-      var name = document.createElement('span');
-      name.className = 'marker-name';
-      name.textContent = f.name;
-
-      var timeInput = document.createElement('input');
-      timeInput.type = 'text';
-      timeInput.className = 'marker-time-input';
-      timeInput.placeholder = 'mm:ss';
-      timeInput.value = formatTime(formationTime(f), 2);
-      timeInput.setAttribute('aria-label', 'Zeitpunkt für ' + f.name);
-
-      var clearBtn = document.createElement('button');
-      clearBtn.className = 'btn-ghost danger marker-clear-btn';
-      clearBtn.type = 'button';
-      clearBtn.appendChild(svgIcon('x', 14));
-      clearBtn.setAttribute('aria-label', 'Marke entfernen');
-      clearBtn.title = 'Marke entfernen';
-      clearBtn.hidden = formationTime(f) === null;
-      clearBtn.addEventListener('click', function(){
-        confirmDelete('Zeitmarke von „' + f.name + '“ entfernen?', function(){
-          f.time = undefined;
-          timeInput.value = '';
-          clearBtn.hidden = true;
-          saveState();
-          renderMarkerTimeline();
-          updateMarkerWarnings();
-        }, clearBtn, 'Entfernen');
-      });
-
-      function setTime(sec){
-        if(sec === null){ f.time = undefined; timeInput.value = ''; clearBtn.hidden = true; }
-        else{ f.time = Math.max(0, snapTime(sec)); timeInput.value = formatTime(f.time, 2); clearBtn.hidden = false; }
-        saveState();
-        renderMarkerTimeline();
-        updateMarkerWarnings();
-      }
-      timeInput.addEventListener('change', function(){
-        var sec = parseTimeInput(timeInput.value);
-        setTime(sec === null ? null : bildSnap(sec)); // js/beats.js — on a bar line or beat, as far as there are any (#2187)
-      });
-
-      var nowBtn = document.createElement('button');
-      nowBtn.className = 'btn-ghost marker-now-btn';
-      nowBtn.type = 'button';
-      nowBtn.textContent = 'Jetzt';
-      nowBtn.title = 'Auf aktuelle Abspielposition setzen';
-      nowBtn.addEventListener('click', function(){
-        setTime(bildSnap(heardSongTime())); // js/playback.js — minus the Bluetooth delay (#2059); js/beats.js — on a bar line (#2180)
-      });
-
-      var bar = document.createElement('span');
-      bar.className = 'marker-time marker-bar';
-
-      row.appendChild(badge);
-      row.appendChild(name);
-      row.appendChild(bar);
-      row.appendChild(timeInput);
-      appendNudgeButtons(row, function(){
-        var t = formationTime(f);
-        return t !== null ? t : isSyncActive() ? syncTimes()[state.formations.indexOf(f)] : null;
-      }, setTime, true);
-      row.appendChild(nowBtn);
-      row.appendChild(clearBtn);
-      markerListEl.appendChild(row);
+      if(times[idx] === null || sectionIndexAt(cuts, times[idx]) !== sec.k) return; // js/state.js — one reached at a cut starts the next
+      count++;
+      markerListEl.appendChild(buildMarkerRow(idx, times[idx], !!bad[idx]));
       if(idx < state.formations.length - 1) (f.betweens || []).forEach(function(b, bIdx){
         markerListEl.appendChild(buildBetweenMarkerRow(idx, bIdx, b));
       });
     });
-    updateMarkerWarnings();
+    if(!count) markerListEl.appendChild(document.createElement('p')).textContent = 'Kein Bild in diesem Abschnitt.';
   }
 
-  // A Zwischenposition of the move out of Bild fIdx, timed in the song between that Bild's marker
-  // and the next one's (#2068). Values are filled in by updateMarkerWarnings.
-  function buildBetweenMarkerRow(fIdx, bIdx, b){
-    var row = document.createElement('div');
-    row.className = 'marker-row marker-row--between';
-    row.dataset.f = fIdx;
-    row.dataset.b = bIdx;
+  // A row's head — badge, name, bar line and time — is one button that opens the row; edit: the box
+  // for its controls, only while open and editable.
+  function markRow(key, cls, badge, name, t, spread, editable){
+    var row = document.createElement('div'), open = markerSel === key;
+    row.className = 'marker-row' + cls + (open ? ' is-open' : '');
+    row.dataset.key = key;
+    var head = row.appendChild(document.createElement('button'));
+    head.type = 'button';
+    head.className = 'mk-bl-head';
+    head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    [['marker-badge', badge], ['marker-name', name], ['marker-time marker-bar', spread ? '' : barLineLabel(t)], ['marker-time mk-bl-time' + (spread ? ' is-spread' : ''), formatTime(t)]].forEach(function(c){
+      var el = head.appendChild(document.createElement('span'));
+      el.className = c[0];
+      el.textContent = c[1];
+    });
+    if(spread) head.title = 'Ohne eigene Marke – die Wiedergabe verteilt es hierhin';
+    head.addEventListener('click', function(){
+      markerSel = open ? null : key;
+      if(!open && t !== null && songAudioEl.paused) songAudioEl.currentTime = t; // ▶ and Jetzt act from there
+      renderMarkerList();
+      var again = markerListEl.querySelector('[data-key="' + key + '"] .mk-bl-head');
+      if(again) again.focus({preventScroll: true});
+    });
+    var edit = null;
+    if(open && editable){
+      edit = row.appendChild(document.createElement('div'));
+      edit.className = 'mk-bl-edit';
+    }
+    return {row: row, head: head, edit: edit};
+  }
 
-    var badge = document.createElement('span');
-    badge.className = 'marker-badge';
-    badge.textContent = (fIdx+1) + '.' + (bIdx+1);
-
-    var name = document.createElement('span');
-    name.className = 'marker-name';
-    name.textContent = b.name || 'Zwischenposition ' + (bIdx+1);
-
-    var timeInput = document.createElement('input');
-    timeInput.type = 'text';
-    timeInput.className = 'marker-time-input';
-    timeInput.setAttribute('aria-label', 'Zeitpunkt für ' + name.textContent);
-
-    var nowBtn = document.createElement('button');
-    nowBtn.className = 'btn-ghost marker-now-btn';
-    nowBtn.type = 'button';
-    nowBtn.textContent = 'Jetzt';
-    nowBtn.title = 'Auf aktuelle Abspielposition setzen';
-
-    var clearBtn = document.createElement('button');
-    clearBtn.className = 'btn-ghost danger marker-clear-btn';
-    clearBtn.type = 'button';
-    clearBtn.appendChild(svgIcon('x', 14));
-    clearBtn.setAttribute('aria-label', 'Marke entfernen');
-    clearBtn.title = 'Marke entfernen (dann gleichmäßig verteilt)';
+  function buildMarkerRow(idx, shownAt, warn){
+    var f = state.formations[idx], own = formationTime(f), r = markRow('b' + idx, warn ? ' marker-row--warn' : '', String(idx + 1), f.name, shownAt, own === null, bildMarkMovable(idx));
+    var play = r.row.insertBefore(document.createElement('button'), r.edit);
+    play.type = 'button';
+    play.className = 'btn-icon mk-bl-play';
+    play.appendChild(svgIcon('play', 12));
+    play.setAttribute('aria-label', 'Ab Bild ' + (idx + 1) + ' abspielen');
+    play.title = 'Ab hier abspielen';
+    play.addEventListener('click', function(){ playMusicFrom(Math.max(0, shownAt - prerollSec()), shownAt); }); // js/music.js — with the Vorlauf
+    if(!r.edit) return r.row;
 
     function setTime(sec){
-      var span = betweenTimeSpan(fIdx);
-      if(sec === null) setBetweenAt(fIdx, bIdx, null);
-      else if(span) setBetweenAt(fIdx, bIdx, (sec - span.t0) / (span.t1 - span.t0));
-      updateMarkerWarnings();
+      if(sec === null) f.time = undefined;
+      else f.time = Math.max(0, snapTime(sec));
+      saveState();
+      refreshMarks();
     }
-    timeInput.addEventListener('change', function(){ setTime(parseTimeInput(timeInput.value)); });
-    nowBtn.addEventListener('click', function(){ setTime(beatSnap(heardSongTime())); });
-    clearBtn.addEventListener('click', function(){ setTime(null); });
+    var input = markTimeInput(f.name, own, shownAt);
+    input.addEventListener('change', function(){
+      var sec = parseTimeInput(input.value);
+      setTime(sec === null ? null : bildSnap(sec)); // js/beats.js — on a bar line or beat, as far as there are any (#2187)
+    });
+    r.edit.appendChild(input);
+    appendNudgeButtons(r.edit, function(){ var t = formationTime(f); return t !== null ? t : shownAt; }, setTime, true);
+    markNowButton(r.edit, function(){ setTime(bildSnap(heardSongTime())); }); // js/playback.js — minus the Bluetooth delay (#2059); js/beats.js — on a bar line (#2180)
+    if(own !== null){
+      var clear = markClearButton(r.edit, 'Marke entfernen');
+      clear.addEventListener('click', function(){
+        confirmDelete('Zeitmarke von „' + f.name + '“ entfernen?', function(){ setTime(null); }, clear, 'Entfernen');
+      });
+    }
+    return r.row;
+  }
 
-    row.appendChild(badge);
-    row.appendChild(name);
-    row.appendChild(timeInput);
-    appendNudgeButtons(row, function(){
-      var span = betweenTimeSpan(fIdx), at = sanitizeBetweenAt(b.at);
-      return span ? span.t0 + (span.t1 - span.t0) * (at !== null ? at : betweenTimes(fIdx)[bIdx]) : null;
-    }, setTime);
-    row.appendChild(nowBtn);
-    row.appendChild(clearBtn);
-    return row;
+  // A Zwischenposition of the move out of Bild fIdx, timed as a share of that move (#2068), so it
+  // follows its Bilder; without both of their marks only the share is shown.
+  function buildBetweenMarkerRow(fIdx, bIdx, b){
+    var span = betweenTimeSpan(fIdx), at = sanitizeBetweenAt(b.at), shown = betweenTimes(fIdx)[bIdx], name = b.name || 'Zwischenposition ' + (bIdx + 1);
+    var holder = typeof bildLockHolder === 'function' ? bildLockHolder(state.formations[fIdx].id) : null; // js/share.js (#2076)
+    var t = span ? span.t0 + (span.t1 - span.t0) * (at !== null ? at : shown) : null;
+    var r = markRow('z' + fIdx + '.' + bIdx, ' marker-row--between', (fIdx + 1) + '.' + (bIdx + 1), name, t, at === null, !!span && !holder && bildMarkMovable(fIdx));
+    if(t === null) r.head.lastChild.textContent = formatBetweenAt(fIdx, at !== null ? at : shown);
+    if(holder || !span) r.head.title = holder ? (holder.author || 'Jemand') + ' bearbeitet gerade dieses Bild' : 'Erst den beiden Bildern drumherum eine Zeitmarke geben';
+    if(!r.edit) return r.row;
+    function setTime(sec){
+      setBetweenAt(fIdx, bIdx, sec === null ? null : (sec - span.t0) / (span.t1 - span.t0)); // js/formations.js — saves
+      refreshMarks();
+    }
+    var input = markTimeInput(name, at === null ? null : t, t);
+    input.addEventListener('change', function(){ setTime(parseTimeInput(input.value)); });
+    r.edit.appendChild(input);
+    appendNudgeButtons(r.edit, function(){ return t; }, setTime);
+    markNowButton(r.edit, function(){ setTime(beatSnap(heardSongTime())); });
+    if(at !== null) markClearButton(r.edit, 'Marke entfernen (dann gleichmäßig verteilt)').addEventListener('click', function(){ setTime(null); });
+    return r.row;
+  }
+
+  function markTimeInput(name, own, shown){
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'marker-time-input';
+    input.inputMode = 'decimal';
+    input.value = formatTime(own, 2);
+    input.placeholder = formatTime(shown, 2) || 'mm:ss';
+    input.setAttribute('aria-label', 'Zeitpunkt für ' + name);
+    return input;
+  }
+  function markNowButton(parent, set){
+    var btn = parent.appendChild(document.createElement('button'));
+    btn.type = 'button';
+    btn.className = 'btn-ghost marker-now-btn';
+    btn.textContent = 'Jetzt';
+    btn.title = 'Auf die Abspielposition setzen';
+    btn.addEventListener('click', set);
+  }
+  function markClearButton(parent, label){
+    var btn = parent.appendChild(document.createElement('button'));
+    btn.type = 'button';
+    btn.className = 'btn-ghost danger marker-clear-btn';
+    btn.appendChild(svgIcon('x', 14));
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+    return btn;
   }
 
   // ±0,01 s next to a mark's field (#2091), from its time or where playback spreads it to; a Bild
   // (bild) inside the bars a whole bar, from bar line to bar line (#2180). The play position
-  // follows, so the zoomed timeline shows the mark and play starts right there.
+  // follows, so the beats show the mark and play starts right there.
   function appendNudgeButtons(row, getTime, setTime, bild){
     [[-0.01, '−', 'früher'], [0.01, '+', 'später']].forEach(function(n){
       var btn = document.createElement('button');
@@ -437,46 +387,56 @@
         if(t === null || t === undefined) return;
         var line = bild ? stepBildMark(t, n[0] > 0 ? 1 : -1) : null;
         t = Math.max(0, snapTime(line !== null ? line : t + n[0]));
+        if(songAudioEl.paused){ songAudioEl.currentTime = t; waveShow(t); } // js/beats.js
         setTime(t);
-        if(songAudioEl.paused){ songAudioEl.currentTime = t; showInMarkerView(t); }
       });
       row.appendChild(btn);
     });
   }
 
-  /* Zoom (#2091): the timeline shows markerSpan seconds from markerViewStart, or the whole song. */
-  var markerSpan = null, markerViewStart = 0, markerZoomSong = null;
-  function songDur(){ return (isFinite(songAudioEl.duration) && songAudioEl.duration > 0) ? songAudioEl.duration : 0; }
-  function markerView(){
-    var dur = songDur();
-    if(!markerSpan || markerSpan >= dur) return {t0: 0, t1: dur};
-    markerViewStart = Math.min(Math.max(0, markerViewStart), dur - markerSpan);
-    return {t0: markerViewStart, t1: markerViewStart + markerSpan};
-  }
-  function markerPct(t){
-    var v = markerView();
-    return v.t1 > v.t0 ? (t - v.t0) / (v.t1 - v.t0) * 100 : 0;
-  }
-  // factor < 1 zooms in; `at` (s) stays where it is on screen.
-  function zoomMarkerTimeline(factor, at){
-    var dur = songDur();
-    if(!dur) return;
-    var v = markerView(), span = Math.max(2, Math.min(dur, (v.t1 - v.t0) * factor));
-    markerViewStart = at - (at - v.t0) / (v.t1 - v.t0) * span;
-    markerSpan = span >= dur ? null : span;
-    renderMarkerTimeline();
-    updateMarkerPlayheadUI();
-  }
-  function showInMarkerView(t){
-    var v = markerView();
-    if(markerSpan && (t < v.t0 || t > v.t1)){ markerViewStart = t - markerSpan / 2; renderMarkerTimeline(); }
-    updateMarkerPlayheadUI();
+  // While the song plays, the row of the Bild being heard is marked (js/beats.js calls this).
+  var markerCurrent = -1;
+  function markCurrentBild(t){
+    var times = syncTimes(), idx = -1;
+    times.forEach(function(u, i){ if(u !== null && u <= t + 0.05 && (idx < 0 || u >= times[idx])) idx = i; });
+    if(idx === markerCurrent) return;
+    markerCurrent = idx;
+    Array.prototype.forEach.call(markerListEl.children, function(row){ row.classList.toggle('music-row--current', row.dataset.key === 'b' + idx); });
   }
 
-  // Waveform behind the timeline: the loudest sample per 1/200 s, from a copy decoded at 8 kHz —
-  // enough to see where the music hits, without keeping the decoded song in memory.
+  // The open Abschnitt's Bilder as flags over its beats (waveView, js/beats.js): dragging one moves its
+  // mark onto the nearest bar line (dragBildMark); dashed where playback only spreads the Bild.
+  function renderMarkerFlags(){
+    if(markerTimelineFlags.querySelector('.dragging')) return; // not from under a finger
+    markerTimelineFlags.innerHTML = '';
+    var v = typeof waveView === 'function' ? waveView() : null, times = syncTimes();
+    if(!v) return;
+    state.formations.forEach(function(f, idx){
+      var t = times[idx];
+      if(t === null || t < v.t0 || t > v.t1) return;
+      var flag = markerTimelineFlags.appendChild(document.createElement('div'));
+      flag.className = 'timeline-flag' + (formationTime(f) === null ? ' spread' : '');
+      flag.style.left = wavePct(t) + '%';
+      flag.textContent = String(idx + 1);
+      flag.title = f.name + ' — ' + formatTime(t, 2) + (bildMarkMovable(idx) ? ' · ziehen verschiebt die Marke' : '');
+      flag.addEventListener('pointerdown', function(e){
+        if(e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation(); // not also a press on the beats below
+        dragBildMark(e, flag, idx, waveTimeAt, wavePct, function(){
+          markerSel = 'b' + idx;
+          if(songAudioEl.paused) songAudioEl.currentTime = t;
+          renderMarkerList();
+        });
+      });
+    });
+  }
+
+  function songDur(){ return (isFinite(songAudioEl.duration) && songAudioEl.duration > 0) ? songAudioEl.duration : 0; }
+
+  // Waveform behind the beats and the dock's timeline: the loudest sample per 1/200 s, from a copy
+  // decoded at 8 kHz — enough to see where the music hits, without keeping the decoded song in memory.
   var WAVE_RATE = 200;
-  var markerTimelineWave = document.getElementById('markerTimelineWave');
   var wavePeaks = null, wavePeaksFor = null;
   function loadWavePeaks(){
     var song = state.song;
@@ -495,133 +455,12 @@
           if(a > data[k]){ data[k] = a; if(a > max) max = a; }
         }
       }
-      wavePeaks = {data: data, max: max || 1};
-      drawMarkerWave();
+      wavePeaks = {data: data, max: max || 1}; // the Musik page draws it in its next frame (js/beats.js)
       if(typeof drawDockTimeline === 'function') drawDockTimeline(); // js/beats.js
     }).catch(function(err){ console.warn('Wellenform nicht verfügbar', err); });
   }
-  function drawMarkerWave(){
-    var w = markerTimelineWave.clientWidth, h = markerTimelineWave.clientHeight, dpr = window.devicePixelRatio || 1;
-    markerTimelineWave.width = Math.round(w * dpr); markerTimelineWave.height = Math.round(h * dpr);
-    var g = markerTimelineWave.getContext('2d'), W = markerTimelineWave.width, H = markerTimelineWave.height, v = markerView();
-    g.clearRect(0, 0, W, H);
-    if(!wavePeaks || v.t1 <= v.t0) return;
-    g.fillStyle = getComputedStyle(markerTimelineWave).color;
-    var d = wavePeaks.data, perPx = (v.t1 - v.t0) / W * WAVE_RATE;
-    for(var x = 0; x < W; x++){
-      var k0 = Math.floor((v.t0 * WAVE_RATE) + x * perPx), k1 = Math.max(k0 + 1, Math.floor((v.t0 * WAVE_RATE) + (x + 1) * perPx)), m = 0;
-      for(var k = k0; k < k1 && k < d.length; k++) if(d[k] > m) m = d[k];
-      var bar = m / wavePeaks.max * H * 0.9;
-      g.fillRect(x, (H - bar) / 2, 1, Math.max(1, bar));
-    }
-  }
 
-  function renderMarkerTimeline(){
-    var dur = songDur();
-    markerTimelineFlags.innerHTML = '';
-    renderBeats(); // js/beats.js — ticks and tempo follow the marks and Abschnitte
-    drawMarkerWave();
-    if(dur <= 0) return;
-    state.formations.forEach(function(f, idx){
-      var t = formationTime(f), pct = t === null ? -1 : markerPct(t);
-      if(pct < -0.5 || pct > 100.5) return;
-      var flag = document.createElement('div');
-      flag.className = 'timeline-flag';
-      flag.style.left = pct + '%';
-      flag.textContent = String(idx+1);
-      flag.title = f.name + ' — ' + formatTime(t, 2) + ' · ziehen verschiebt die Marke';
-      flag.addEventListener('pointerdown', function(e){
-        if(e.button !== 0) return;
-        e.preventDefault();
-        dragBildMark(e, flag, idx, markerTimeAt, markerPct, function(){});
-      });
-      markerTimelineFlags.appendChild(flag);
-    });
-  }
-
-  function updateMarkerPlayheadUI(){
-    var dur = songDur(), ct = songAudioEl.currentTime, v = markerView();
-    // Zoomed in, playback turns the page once the head runs off the end.
-    if(markerSpan && !songAudioEl.paused && (ct < v.t0 || ct > v.t1)){ markerViewStart = ct - markerSpan * 0.05; renderMarkerTimeline(); }
-    var pct = Math.min(100, Math.max(0, markerPct(ct)));
-    markerTimelinePlayed.style.width = pct + '%';
-    markerTimelineHead.style.left = pct + '%';
-    markerTimelineHead.hidden = ct < markerView().t0 || ct > markerView().t1;
-    markerTimeReadout.textContent = formatTime(ct) + ' / ' + (dur > 0 ? formatTime(dur) : '0:00');
-  }
-  // timeupdate comes only a few times a second — too jumpy for a zoomed-in timeline.
-  function markerPlayFrame(){
-    if(markerBackdrop.hidden || songAudioEl.paused) return;
-    updateMarkerPlayheadUI();
-    requestAnimationFrame(markerPlayFrame);
-  }
-
-  songAudioEl.addEventListener('timeupdate', updateMarkerPlayheadUI);
-  songAudioEl.addEventListener('play', function(){ requestAnimationFrame(markerPlayFrame); });
   songAudioEl.addEventListener('durationchange', function(){
-    if(state.song && state.song.blob !== markerZoomSong){ markerSpan = null; markerZoomSong = state.song.blob; } // another song
-    updateMarkerPlayheadUI();
-    renderMarkerTimeline();
     updateMarkerWarnings(); // the song length places the Bilder after the last marker
+    renderMusikView(); // js/beats.js
   });
-  songAudioEl.addEventListener('play', function(){ if(!markerBackdrop.hidden){ markerIconPlay.hidden = true; markerIconPause.hidden = false; } });
-  songAudioEl.addEventListener('pause', function(){ if(!markerBackdrop.hidden){ markerIconPlay.hidden = false; markerIconPause.hidden = true; } });
-
-  markerPlayBtn.addEventListener('click', function(){
-    if(!state.song || !state.song.url) return;
-    if(songAudioEl.paused) songAudioEl.play().catch(function(){});
-    else songAudioEl.pause();
-  });
-
-  function markerTimeAt(clientX){
-    var rect = markerTimelineEl.getBoundingClientRect(), v = markerView();
-    return v.t0 + Math.min(1, Math.max(0, (clientX - rect.left)/rect.width)) * (v.t1 - v.t0);
-  }
-  markerTimelineEl.addEventListener('click', function(e){
-    if(!songDur()) return;
-    songAudioEl.currentTime = markerTimeAt(e.clientX);
-    updateMarkerPlayheadUI();
-  });
-  // Mausrad over the timeline (#2159; also Strg/Cmd + Mausrad and a trackpad pinch) zooms around the
-  // pointer; sideways scrolling or Shift + Mausrad moves along.
-  markerTimelineEl.addEventListener('wheel', function(e){
-    if(!songDur()) return;
-    var dx = e.deltaX || (e.shiftKey ? e.deltaY : 0);
-    if(e.ctrlKey || e.metaKey || (!e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX))){
-      e.preventDefault();
-      // deltaMode 1 (Firefox) counts lines, not pixels
-      zoomMarkerTimeline(Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.3 : 0.01)), markerTimeAt(e.clientX));
-      return;
-    }
-    if(!markerSpan || !dx) return;
-    e.preventDefault();
-    markerViewStart += dx / markerTimelineEl.clientWidth * markerSpan;
-    renderMarkerTimeline();
-    updateMarkerPlayheadUI();
-  }, {passive: false});
-  document.getElementById('markerZoomInBtn').addEventListener('click', function(){ zoomMarkerTimeline(1 / 2.5, songAudioEl.currentTime); });
-  document.getElementById('markerZoomOutBtn').addEventListener('click', function(){ zoomMarkerTimeline(2.5, songAudioEl.currentTime); });
-  window.addEventListener('resize', function(){ if(!markerBackdrop.hidden) drawMarkerWave(); });
-
-  function openMarkerModal(){
-    pausePlayback();
-    var hasSong = !!(state.song && state.song.url);
-    markerNoSongHint.hidden = hasSong;
-    markerSongArea.hidden = !hasSong;
-    markerBackdrop.hidden = false; // first, so the beat ticks canvas has a width
-    if(hasSong){
-      loadWavePeaks();
-      renderMarkerList();
-      renderMarkerTimeline();
-      updateMarkerPlayheadUI();
-      updateMarkerWarnings();
-    }
-  }
-  function closeMarkerModal(){
-    songAudioEl.pause();
-    markerBackdrop.hidden = true;
-  }
-  markerBtn.addEventListener('click', openMarkerModal);
-  markerCloseBtn.addEventListener('click', closeMarkerModal);
-  markerBackdrop.addEventListener('click', function(e){ if(e.target === markerBackdrop) closeMarkerModal(); });
-

@@ -7,13 +7,11 @@
    Each section has its dance and beats per bar; the user marks a 1 once, and from it every per-th
    beat starts a bar — back to the section's start and on to the next 1 or the section's end.
    "Klicks", "Jetzt", "Alle Marken auf Schläge rücken", the bar in the playbar and the Phrasierung on
-   the Schritte sheets use them. The full-screen view "Musik & Takte" (opened from the Marker dialog)
-   leads through it step by step. Everything runs in this browser; the song never leaves it. */
+   the Schritte sheets use them. The Musik page (#2275, below) lists the sections and opens one to
+   work on. Everything runs in this browser; the song never leaves it. */
 
   var beatSnapAllBtn = document.getElementById('beatSnapAllBtn');
   var beatClickBtn = document.getElementById('beatClickBtn'), dockClickBtn = document.getElementById('dockClickBtn');
-  var beatStatusEl = document.getElementById('beatStatus');
-  var beatCanvas = document.getElementById('markerTimelineBeats');
   var musikStatusEl = document.getElementById('musikStatus');
   var BEATS_WORKER_URL = document.currentScript.src.replace('beats.js', 'beats-worker.js'); // same ?v=
   var BEAT_CLICK_KEY = 'aufstellung-beat-click';
@@ -94,25 +92,39 @@
   // What a section is called (#2274): its own name from the Musik page, else its dance.
   function secName(sec){ return sec.name || danceLabel(sec); }
   function secTitle(sec){ var d = secName(sec); return 'Abschnitt ' + (sec.k + 1) + (d ? ' (' + d + ')' : ''); }
+  // The sections' labels, „2. Tango“: counted per name, the same name right after goes on; '' for a
+  // nameless one, which doesn't break a run either. The Musik page and bildAbschnitte() share them.
+  function secLabels(secs){
+    var counts = {}, prev = null;
+    return secs.map(function(sec){
+      var name = secName(sec), key = name.toLowerCase();
+      if(!name) return '';
+      if(key !== prev) counts[key] = (counts[key] || 0) + 1;
+      prev = key;
+      return counts[key] + '. ' + name;
+    });
+  }
   /* The Abschnitte as the Bilder list, Ablauf, PDF, video and videos show them: [{idx, name, label}] —
      idx: its first Bild, label: „2. Tango“, counted per name (the same name right after goes on).
      With music (#2274) a Bild belongs to the section its mark lies in (sectionIndexAt: one reached
-     right at a cut starts the next) and the Abschnitt has the section's name; without, a Bild's own
-     Abschnitt text (f.category) starts one, as before. */
+     right at a cut starts the next) and the Abschnitt has the section's name and label, as the Musik
+     page lists it; without, a Bild's own Abschnitt text (f.category) starts one, as before. */
   function bildAbschnitte(){
     var out = [], counts = {}, prev = null, times = state.music ? syncTimes() : null, t = 0; // js/stage.js
-    var secs = state.music ? music().secs : null, cuts = secs && secs.map(function(sec){ return {t: sec.start}; });
+    var secs = state.music ? music().secs : null, cuts = secs && secs.map(function(sec){ return {t: sec.start}; }), labels = secs && secLabels(secs);
     state.formations.forEach(function(f, i){
-      var name;
+      var name, label, k;
       if(secs){
         if(times[i] !== null) t = times[i];
-        name = secName(secs[sectionIndexAt(cuts, t)]);
+        k = sectionIndexAt(cuts, t);
+        name = secName(secs[k]);
+        label = labels[k];
       }else name = (f.category || '').trim();
-      var key = name.toLowerCase();
+      var key = secs ? label : name.toLowerCase();
       if(!name || key === prev) return; // nameless: still the Abschnitt before
-      counts[key] = (counts[key] || 0) + 1;
       prev = key;
-      out.push({idx: i, name: name, label: counts[key] + '. ' + name});
+      if(!secs){ counts[key] = (counts[key] || 0) + 1; label = counts[key] + '. ' + name; }
+      out.push({idx: i, name: name, label: label});
     });
     return out;
   }
@@ -124,7 +136,7 @@
     if(g.length < 5) return null;
     var bpm = 60 / median(g.slice(1).map(function(t, i){ return t - g[i]; })), d = sec.dance;
     var off = !!d && (bpm < d.lo * 0.94 || bpm > d.hi * 1.06);
-    return {off: off, text: (bpm / sec.per).toFixed(1).replace('.', ',') + ' Takte/min' + (off ? ', erwartet ' + Math.round(d.lo / sec.per) + '–' + Math.round(d.hi / sec.per) : '')};
+    return {off: off, text: (bpm / sec.per).toFixed(1).replace('.', ',') + ' Takte pro Minute' + (off ? ', üblich ' + Math.round(d.lo / sec.per) + '–' + Math.round(d.hi / sec.per) : '')};
   }
 
   /* ---------- changes ---------- */
@@ -136,6 +148,7 @@
   }
   // Every change ends here. live: true during a drag (saved when it ends), 'soon' while typing.
   function setMusic(beats, m, live){
+    if(!musikCanEdit()){ renderMusikView(); return; } // a view-only link (js/share.js)
     var mu = sanitizeMusic({beats: beats, music: m, formations: state.formations}); // 1s and Phrasierung only where a beat is; the Bilder name new sections (#2274)
     state.beats = mu.beats;
     state.music = mu.music;
@@ -402,7 +415,7 @@
             carry.bilder++;
           });
           setMusic(state.beats, m2);
-          if(ties.bilder.length){ renderMarkerList(); renderMarkerTimeline(); } // js/marker.js
+          if(ties.bilder.length) refreshMarks(); // js/marker.js
         });
       });
     }, Promise.resolve()).then(function(){
@@ -413,7 +426,7 @@
         + (carry.ones ? 'Wo schon etwas an den Takten hing, ist deine 1 geblieben. ' : '')
         + (moved.length ? 'Auf die neuen Takte mitgenommen: ' + moved.join(' und ') + '. ' : '')
         + (lost.length ? 'Die Takte liegen dort jetzt anders: ' + lost.join(', ') + ' – prüfen oder Rückgängig (Strg+Z). ' : '')
-        + (off.length ? 'Achtung: In ' + secTitles(off) + ' passt das Tempo nicht zum Tanz – Tanz prüfen, dann dort „Neu erkennen“.' : 'Weiter mit Schritt 3.'));
+        + (off.length ? 'Achtung: In ' + secTitles(off) + ' passt das Tempo nicht zum Tanz – Tanz prüfen, dann dort „Schläge neu erkennen“.' : ''));
     }).catch(function(err){
       console.error('Schläge erkennen fehlgeschlagen', err);
       mtSay('Erkennen hat nicht geklappt: ' + (err && err.message || err));
@@ -424,49 +437,22 @@
     });
   }
 
-  /* ---------- in the Marker dialog: status, ticks, Klicks, "Jetzt" ---------- */
+  /* ---------- Klicks, "Jetzt", marks onto the bars ---------- */
 
-  function musicStatusLine(){
-    if(!songDur()) return '';
-    var mm = music(), open = mm.secs.filter(function(s){ return !s.bars.length; });
-    if(!state.beats) return 'Noch keine Schläge: dort Grenzen setzen, Schläge erkennen und die 1 festlegen.';
-    if(open.length) return state.beats.length + ' Schläge, ' + mm.bars.length + ' Takte – die 1 fehlt noch in ' + secTitles(open) + '.';
-    return mm.secs.length + (mm.secs.length === 1 ? ' Abschnitt' : ' Abschnitte') + ', ' + mm.bars.length + ' Takte ✓';
-  }
   function renderBeats(){
     var has = !!state.beats;
     beatSnapAllBtn.hidden = !has;
-    beatSnapAllBtn.textContent = has && music().bars.length ? 'Alle Marken auf Taktgrenzen rücken' : 'Alle Marken auf Schläge rücken';
-    [beatClickBtn, mtClickBtn, dockClickBtn].forEach(function(btn){
+    beatSnapAllBtn.textContent = has && music().bars.length ? 'Alle Bild-Marken auf Taktgrenzen rücken' : 'Alle Bild-Marken auf Schläge rücken';
+    [beatClickBtn, dockClickBtn].forEach(function(btn){
       btn.disabled = !has;
       btn.setAttribute('aria-pressed', beatClickOn ? 'true' : 'false');
-      btn.title = has ? 'Beim Abspielen jeden Schlag mitklicken, die 1 höher' : 'Erst Schläge erkennen (Musik & Takte)';
+      btn.title = has ? 'Beim Abspielen jeden Schlag mitklicken, die 1 höher' : 'Erst Schläge erkennen (Musik)';
     });
     syncBeatClicks(); // beats set or removed while the song plays
     updatePlaybarBar();
-    musikStatusEl.textContent = musicStatusLine();
-    drawBeatTicks();
     drawDockTimeline();
     if(typeof updateBildBar === 'function'){ updateBildBar(); updateFilmMarks(); } // js/marker.js, js/formations.js
     renderMusikView();
-  }
-  // Beats as thin ticks over the Marker dialog's waveform, bar starts as thick ones.
-  function drawBeatTicks(){
-    var w = beatCanvas.clientWidth, h = beatCanvas.clientHeight, dpr = window.devicePixelRatio || 1;
-    beatCanvas.width = Math.round(w * dpr); beatCanvas.height = Math.round(h * dpr);
-    var g = beatCanvas.getContext('2d'), v = markerView(), W = beatCanvas.width, H = beatCanvas.height; // markerView(): js/marker.js — the zoomed part (#2091)
-    g.clearRect(0, 0, W, H);
-    if(v.t1 <= v.t0 || !state.beats) return;
-    function x(t){ return Math.round((t - v.t0) / (v.t1 - v.t0) * W); }
-    var cs = getComputedStyle(beatCanvas), starts = music().starts, pair = cs.getPropertyValue('--pair').trim() || cs.color;
-    allBeats().forEach(function(t){
-      if(t < v.t0 || t > v.t1) return;
-      var bar = starts.has(t);
-      g.fillStyle = bar ? pair : cs.color;
-      g.globalAlpha = bar ? 1 : 0.45;
-      if(bar) g.fillRect(x(t) - Math.round(dpr), 0, Math.round(2 * dpr), H); else g.fillRect(x(t), 0, Math.max(1, dpr), H);
-    });
-    g.globalAlpha = 1;
   }
   // A time set from the play position ("Jetzt", a Bild added while paused) on the nearest beat.
   function nearestBeat(t, maxDist){
@@ -517,8 +503,8 @@
       if(b === null && t !== null) b = nearestBeat(t, BEAT_SNAP_MAX);
       if(b !== null && Math.abs(b - t) > 0.006){ f.time = snapTime(b); moved++; } // snapTime() keeps 0.01 s
     });
-    if(moved){ saveState(); renderMarkerList(); renderMarkerTimeline(); }
-    beatStatusEl.textContent = moved ? moved + (moved === 1 ? ' Marke' : ' Marken') + ' auf Taktgrenze oder Schlag gerückt.' : 'Alle Marken liegen schon auf Taktgrenzen oder Schlägen.';
+    if(moved){ saveState(); refreshMarks(); } // js/marker.js
+    mtSay(moved ? moved + (moved === 1 ? ' Marke' : ' Marken') + ' auf Taktgrenze oder Schlag gerückt.' : 'Alle Marken liegen schon auf Taktgrenzen oder Schlägen.');
   }
   beatSnapAllBtn.addEventListener('click', snapAllMarks);
 
@@ -623,38 +609,38 @@
     return table;
   }
 
-  /* ---------- the view "Musik & Takte" ----------
-     Five steps, each a button on top (any can be chosen any time): 1 Grenzen, 2 Schläge,
-     3 Korrigieren, 4 Takt & 1 (#2171: the beats are set right before the bars are counted from them),
-     5 Phrasierung. Above the song a box says what to do now and which step comes next. The overview shows the whole song (a press goes there), the Lupe a few seconds around what
-     is heard, scrolling along while it plays. In the Lupe a tap goes there; a tap on a beat (step 1: a
-     cut, step 5: a bar) also selects it, and the step's buttons below act on that. Setting a beat
-     happens where the play position is ("Schlag hier setzen"), so a tap never has two meanings.
-     Dragging scrubs, except a cut (step 1) or the selected beat (step 4: the whole section moves). */
-  var mtBackdrop = document.getElementById('mtBackdrop');
-  var mtStepBtns = Array.prototype.slice.call(mtBackdrop.querySelectorAll('.mt-step'));
-  var mtPanels = Array.prototype.slice.call(mtBackdrop.querySelectorAll('.mt-panel'));
-  var mtGuideEl = document.getElementById('mtGuide'), mtNoteEl = document.getElementById('mtNote'), mtNextBtn = document.getElementById('mtNextBtn');
+  /* ---------- the Musik page (#2275) ----------
+     On top the song with the one player of the page and a strip of the whole song: the sections as
+     coloured bands (a press goes there, a cut can be dragged). Below, the sections as a list; a row
+     opens its section under itself (one at a time): its dance, name and beats per bar, its beats over
+     the waveform with the Bild-Marken as flags (js/marker.js), the selected beat's and bar's actions,
+     and the Bilder in it. A tap on a beat selects it; setting a beat happens at the play position
+     ("Schlag hier setzen"), so a tap never has two meanings. Dragging a cut moves it, dragging the
+     selected beat moves its whole section, dragging elsewhere scrubs (zoomed in: pans). */
+  var musikView = markerBackdrop; // js/marker.js
+  var mkListEl = document.getElementById('mkList'), mkEditEl = document.getElementById('mkEdit');
+  var mtSecsEl = document.getElementById('mtSecs'), mtNoteEl = document.getElementById('mtNote'), mtProgress = document.getElementById('mtProgress');
   var mtOverview = document.getElementById('mtOverview'), mtLupe = document.getElementById('mtLupe');
-  var mtPlayBtn = document.getElementById('mtPlayBtn'), mtIconPlay = document.getElementById('mtIconPlay'), mtIconPause = document.getElementById('mtIconPause');
-  var mtTimeEl = document.getElementById('mtTime'), mtClickBtn = document.getElementById('mtClickBtn');
-  var mtFindCutsBtn = document.getElementById('mtFindCutsBtn'), mtCutBtn = document.getElementById('mtCutBtn'), mtCutInfo = document.getElementById('mtCutInfo'), mtCutDelBtn = document.getElementById('mtCutDelBtn');
-  var mtDetectBtn = document.getElementById('mtDetectBtn'), mtProgress = document.getElementById('mtProgress');
-  var mtOneBtn = document.getElementById('mtOneBtn'), mtOneInfo = document.getElementById('mtOneInfo');
-  var mtShiftInfo = document.getElementById('mtShiftInfo'), mtShiftBtns = Array.prototype.slice.call(mtBackdrop.querySelectorAll('[data-shift]'));
-  var mtBeatInfo = document.getElementById('mtBeatInfo'), mtBeatAddBtn = document.getElementById('mtBeatAddBtn');
-  var mtBeatDelBtn = document.getElementById('mtBeatDelBtn'), mtBeatOneBtn = document.getElementById('mtBeatOneBtn');
-  var mtPhraseLabel = document.getElementById('mtPhraseLabel'), mtPhrase = document.getElementById('mtPhrase'), mtFigure = document.getElementById('mtFigure'), mtFillBtn = document.getElementById('mtFillBtn');
-  var mtKeysEl = document.getElementById('mtKeys'), mtSecsEl = document.getElementById('mtSecs');
-  var STEP_NEXT = ['', 'Weiter zu 2: Schläge erkennen', 'Weiter zu 3: Korrigieren', 'Weiter zu 4: Takt & 1', 'Weiter zu 5: Phrasierung', '']; // step 5: "Fertig" below
-  var STEP_KEYS = ['', 'Leertaste spielt und hält an · G setzt eine Grenze · Grenze in der Lupe ziehen verschiebt sie · Rechtsklick oder Entf entfernt sie',
-    'Leertaste spielt und hält an · ← → springen von Schlag zu Schlag',
-    'Leertaste · ← → wählen einen Schlag · Entf löscht ihn · 1 macht ihn zur 1 · S setzt einen an der Abspielposition · Umschalt + ← → rückt den Abschnitt um 10 ms',
-    'Leertaste spielt und hält an · Taste 1 beim Hören der 1 · ← → wählen einen Schlag',
-    'Leertaste · ← → wählen einen Takt · Tab: Phrasierung → Figur → nächster Takt · Enter: nächster Takt · Strg + Enter: Phrasierung auch für die leeren danach'];
+  var songPickBtn = document.getElementById('songPickBtn'), songMenuWrap = document.getElementById('songMenuBtn').parentNode;
+  var songDurEl = document.getElementById('songDur'), songEmptyHint = document.getElementById('songEmptyHint'), mkPlayer = musikView.querySelector('.mk-player');
+  var mkDetectBtn = document.getElementById('mkDetectBtn'), mtFindCutsBtn = document.getElementById('mtFindCutsBtn'), mtDetectBtn = document.getElementById('mtDetectBtn');
+  var mkDance = document.getElementById('mkDance'), mkName = document.getElementById('mkName'), mkPer = document.getElementById('mkPer'), mkTempo = document.getElementById('mkTempo');
+  var mtCutBtn = document.getElementById('mtCutBtn'), mtCutDelBtn = document.getElementById('mtCutDelBtn'), mkRedetectBtn = document.getElementById('mkRedetectBtn');
+  var mtBeatInfo = document.getElementById('mtBeatInfo'), mtBeatDelBtn = document.getElementById('mtBeatDelBtn'), mtOneBtn = document.getElementById('mtOneBtn');
+  var mtRestartBtn = document.getElementById('mtRestartBtn'), mtBeatAddBtn = document.getElementById('mtBeatAddBtn');
+  var mtShiftBtns = Array.prototype.slice.call(musikView.querySelectorAll('[data-shift]'));
+  var mkBarRow = document.getElementById('mkBarRow'), mtPhraseLabel = document.getElementById('mtPhraseLabel'), mtPhrase = document.getElementById('mtPhrase');
+  var mtFigure = document.getElementById('mtFigure'), mtFillBtn = document.getElementById('mtFillBtn');
+  var mkPlaySecBtn = document.getElementById('mkPlaySecBtn'), mkZoomIn = document.getElementById('markerZoomInBtn'), mkZoomOut = document.getElementById('markerZoomOutBtn');
   var SEC_COLORS = [['--accent', '--accent-wash'], ['--pair', '--pair-wash'], ['--split', '--split-wash']];
-  var mtStep = 1, mtSel = null, mtCut = -1, mtBar = null, mtNote = '', mtSeen = {}, mtRaf = 0;
+  var DANCE_ABBR = {langsam: 'LW', wiener: 'WW', tango: 'TG', slow: 'SF', quick: 'QS', samba: 'SB', cha: 'CC', rumba: 'RB', paso: 'PD', jive: 'JV'}; // the strip's short labels
+  var coarseMq = window.matchMedia('(pointer: coarse)');
+  // mtOpen: the open section's k (-1: none); mtSel: the selected beat; mtCut: the selected cut (its
+  // section's k); mtBar: the bar whose Phrasierung and Figur are shown; mkZoom: {span, start} of the
+  // beats' view when zoomed in or paged on, null: the open section from its start.
+  var mtOpen = -1, mtSel = null, mtCut = -1, mtBar = null, mtNote = '', mtSeen = {}, mtRaf = 0, mkZoom = null;
 
+  function musikCanEdit(){ return !(typeof isShareReadOnly === 'function' && isShareReadOnly()); } // js/share.js
   function mtSay(text){ mtNote = text; mtNoteEl.textContent = text; }
   function seek(t){
     var dur = songDur();
@@ -672,216 +658,233 @@
   // The beat an action on "the 1" means: paused, the selected one, else the one at the play position;
   // playing, the one heard.
   function beatNow(eventTime){ return songAudioEl.paused && mtSel !== null ? mtSel : nearestIn(allBeats(), timeNow(eventTime)); }
-  function stepsDone(mm){
-    return {1: mm.secs.every(function(s){ return s.key; }), 2: mm.secs.every(function(s){ return s.beats.length; }),
-      3: false, 4: mm.secs.every(function(s){ return s.bars.length; }), 5: mm.bars.length > 0 && mm.bars.every(function(b){ return b.p; })};
-  }
+  function mtOpenSec(){ var secs = music().secs; return mtOpen >= 0 && mtOpen < secs.length ? secs[mtOpen] : null; }
 
-  function guideText(mm){
-    var secs = mm.secs, noDance = secs.filter(function(s){ return !s.key; }), noOne = secs.filter(function(s){ return s.beats.length && !s.bars.length; });
-    if(mtStep === 1) return 'Wo wechselt der Tanz? Lied abspielen und an jedem Wechsel „Grenze hier“ drücken – oder „Grenzen erkennen lassen“. Dann unten in der Liste je Abschnitt den Tanz wählen oder prüfen.'
-      + (secs.length === 1 ? ' Nur ein Tanz im Lied? Dann keine Grenze setzen, nur den Tanz wählen.' : noDance.length ? ' Noch ohne Tanz: ' + secTitles(noDance) + '.' : '');
-    if(mtStep === 2){
-      if(detectJob) return 'Die App hört sich ' + secTitle(secs[detectJob.k] || secs[0]) + ' an (' + (detectJob.i + 1) + ' von ' + detectJob.n + ') – einen Moment.';
-      if(!state.beats) return '„Schläge erkennen“ lässt eine KI die Schläge und Taktanfänge hören und schlägt je Abschnitt die 1 vor. Das Lied bleibt dabei auf diesem Gerät.';
-      var noBeats = secs.filter(function(s){ return !s.beats.length; });
-      if(noBeats.length) return 'In ' + secTitles(noBeats) + ' fehlen noch Schläge.';
-      return 'Die Schläge sind da. Mit „Klicks“ anhören, ob sie sitzen – einzelne Fehler richtest du in Schritt 3.';
-    }
-    if(mtStep === 4){
-      if(!state.beats) return 'Erst in Schritt 2 die Schläge erkennen.';
-      return 'Je Abschnitt einmal die 1 festlegen: Lied abspielen und bei der 1 „Das ist die 1“ drücken – oder einen Schlag in der Lupe antippen und dann den Knopf. Ab dieser 1 zählt die App die Takte. Wie viele Schläge ein Takt hat, steht unten in der Liste.'
-        + (noOne.length ? ' Noch ohne 1: ' + secTitles(noOne) + '.' : ' Alle Abschnitte haben ihre 1 – mit „Klicks“ anhören: die 1 klickt höher.');
-    }
-    if(mtStep === 3){
-      if(!state.beats) return 'Erst in Schritt 2 die Schläge erkennen.';
-      return 'Mit „Klicks“ anhören. Klickt ein ganzer Abschnitt zu früh oder zu spät: alle seine Schläge zusammen verschieben. Ein Schlag zu viel: antippen und löschen. Einer fehlt: dorthin tippen und „Schlag hier setzen“. Zählt ein Takt falsch: den Schlag antippen und „Zur 1 machen“.';
-    }
-    if(!mm.bars.length) return 'Erst in Schritt 4 die 1 festlegen – dann gibt es Takte.';
-    return 'Freiwillig: je Takt die Schrittfolge (z. B. QQS+) und die Figur eintragen. Takt in der Lupe antippen, Enter springt zum nächsten. Beides steht dann in der Abspielleiste, auf den Schritte-Blättern und im Video ({rhythmus}, {figur}).';
+  // What a section still needs: [text, kind] — kind 'ok' (✓), 'warn' (a chip) or 'todo' (grey).
+  function secStatus(sec){
+    if(detectJob && detectJob.k === sec.k) return ['erkenne …', 'todo'];
+    if(!sec.key) return ['Tanz wählen', 'todo'];
+    if(!sec.beats.length) return ['ohne Schläge', 'todo'];
+    if((sectionTempo(sec) || {}).off) return ['Tempo prüfen', 'warn'];
+    if(!sec.bars.length) return ['1 fehlt', 'warn'];
+    return ['✓', 'ok'];
   }
+  function plural(n, one, many){ return n + ' ' + (n === 1 ? one : many); }
 
   function renderMusikView(){
-    if(mtBackdrop.hidden) return;
-    var mm = music(), done = stepsDone(mm);
-    mtSeen.state = state; mtSeen.beats = state.beats; mtSeen.music = state.music; mtSeen.drawn = null;
+    if(musikView.hidden) return;
+    var has = !!(state.song && state.song.url), mm = music(), dur = songDur();
+    mtSeen.state = state; mtSeen.beats = state.beats; mtSeen.music = state.music; mtSeen.dur = dur; mtSeen.drawn = null;
+    if(mtOpen >= mm.secs.length) mtOpen = -1;
     if(mtSel !== null && allBeats().indexOf(mtSel) === -1) mtSel = null;
     if(mtCut >= mm.secs.length) mtCut = -1;
     if(mtBar !== null && !barOf(mtBar)) mtBar = null;
-    mtStepBtns.forEach(function(btn){
-      var n = +btn.dataset.step;
-      if(n === mtStep) btn.setAttribute('aria-current', 'step'); else btn.removeAttribute('aria-current');
-      btn.classList.toggle('is-done', !!done[n]);
-      btn.title = done[n] ? 'erledigt' : '';
-    });
-    mtGuideEl.textContent = guideText(mm);
-    mtNoteEl.textContent = mtNote;
-    mtNextBtn.textContent = STEP_NEXT[mtStep];
-    mtNextBtn.hidden = mtStep === 5;
-    mtNextBtn.classList.toggle('btn-accent', !!done[mtStep] || (mtStep === 3 && done[2]));
-    mtKeysEl.textContent = STEP_KEYS[mtStep];
+    musikView.classList.toggle('is-empty', !has);
+    songPickBtn.hidden = has;
+    songMenuWrap.hidden = mkPlayer.hidden = mtOverview.hidden = mkListEl.hidden = !has;
+    songEmptyHint.hidden = has;
+    songDurEl.textContent = has && dur ? '· ' + formatTime(dur, 1) : '';
+    if(!has){ mtOpen = -1; renderSecList(mm); renderMarkerList(); return; }
+    // „14 Abschnitte · 218 Takte · 38 Bild-Marken“, on the phone „14 · 218 Takte“
+    var marks = state.formations.filter(function(f){ return formationTime(f) !== null; }).length;
+    musikStatusEl.textContent = mm.secs.length;
+    musikStatusEl.appendChild(document.createElement('span')).textContent = mm.secs.length === 1 ? ' Abschnitt' : ' Abschnitte';
+    musikStatusEl.append(' · ' + (mm.bars.length ? plural(mm.bars.length, 'Takt', 'Takte') : 'ohne Takte'));
+    musikStatusEl.appendChild(document.createElement('span')).textContent = ' · ' + plural(marks, 'Bild-Marke', 'Bild-Marken');
+    Array.prototype.forEach.call(musikStatusEl.children, function(s){ s.className = 'mk-long'; });
+    var missing = mm.secs.filter(function(s){ return !s.beats.length; }), busy = !!detectJob || findingCuts;
+    mtFindCutsBtn.disabled = mtDetectBtn.disabled = busy;
+    mtFindCutsBtn.textContent = findingCuts ? 'Höre zu …' : 'Grenzen erkennen lassen';
+    mtDetectBtn.textContent = detectJob ? 'Erkenne … ' + (detectJob.i + 1) + '/' + detectJob.n : !state.beats ? 'Schläge erkennen' : missing.length ? 'Fehlende Schläge erkennen' : 'Schläge neu erkennen';
+    mtDetectBtn.classList.toggle('btn-accent', !busy && missing.length > 0);
+    mkDetectBtn.textContent = busy ? 'Erkenne …' : 'Erkennen';
+    mtProgress.hidden = !detectJob;
+    if(detectJob){ mtProgress.max = detectJob.n; mtProgress.value = detectJob.i + 0.5; }
     renderSecList(mm);
-    updatePanels();
+    renderEditor();
+    renderMarkerList(); // js/marker.js — the open section's Bilder
+    renderMarkerFlags();
   }
 
-  // The step's buttons, for what is selected and where the play position is.
-  function updatePanels(){
-    var mm = music(), playing = !songAudioEl.paused;
-    mtPanels.forEach(function(p){ p.hidden = +p.dataset.step !== mtStep; });
-    mtSeen.cur = secAt(heardSongTime()).k;
-    mtSeen.playing = playing;
-    if(mtStep === 1){
-      var cut = mtCut > 0 ? mm.secs[mtCut] : null;
-      mtCutInfo.textContent = cut ? 'Gewählt: die Grenze vor Abschnitt ' + (mtCut + 1) + ' bei ' + formatTime(cut.start, 2) + ' – in der Lupe ziehen verschiebt sie.' : '';
-      mtCutDelBtn.hidden = !cut;
-    }else if(mtStep === 2){
-      var missing = mm.secs.filter(function(s){ return !s.beats.length; });
-      mtDetectBtn.disabled = !!detectJob;
-      mtDetectBtn.textContent = detectJob ? 'Erkenne …' : !state.beats ? 'Schläge erkennen' : missing.length ? 'Fehlende Schläge erkennen' : 'Alle neu erkennen';
-      mtDetectBtn.classList.toggle('btn-accent', !!detectJob || missing.length > 0);
-      mtProgress.hidden = !detectJob;
-      if(detectJob){ mtProgress.max = detectJob.n; mtProgress.value = detectJob.i + 0.5; }
-    }else if(mtStep === 4){
-      mtOneBtn.disabled = !state.beats;
-      mtOneInfo.textContent = !state.beats ? '' : playing ? 'beim Schlag, den du gerade hörst' : mtSel !== null ? 'für den gewählten Schlag bei ' + formatTime(mtSel, 2) : 'für den Schlag an der Abspielposition';
-    }else if(mtStep === 3){
-      var sec = shiftSec(), sel = mtSel, bar = sel !== null ? barOf(sel) : null, mine = sel !== null && sec.ones.indexOf(sel) !== -1;
-      mtShiftInfo.textContent = 'Alle Schläge in ' + secTitle(sec) + ':';
-      mtShiftBtns.forEach(function(b){ b.disabled = !sec.beats.length; });
-      mtBeatInfo.textContent = sel !== null ? 'Gewählt: Schlag bei ' + formatTime(sel, 2) + (bar ? ', die 1 von Takt ' + bar.n : '') + (mine ? ' (von dir gesetzt)' : '') + '.'
-        : 'Einen Schlag antippen, um ihn zu löschen oder zur 1 zu machen. Ziehen am gewählten Schlag verschiebt den Abschnitt.';
-      mtBeatAddBtn.hidden = sel !== null;
-      mtBeatAddBtn.disabled = !songDur();
-      mtBeatDelBtn.hidden = mtBeatOneBtn.hidden = sel === null;
-      mtBeatOneBtn.innerHTML = '';
-      mtBeatOneBtn.append(mine ? 'Keine feste 1 mehr ' : 'Zur 1 machen ');
-      mtBeatOneBtn.appendChild(document.createElement('kbd')).textContent = '1';
-    }else{
-      var b = mtBar !== null ? barOf(mtBar) : null;
-      mtPhraseLabel.textContent = b ? 'Takt ' + b.n + ' in ' + secTitle(b.sec) : mm.bars.length ? 'Einen Takt in der Lupe antippen:' : 'Noch keine Takte.';
-      mtPhrase.disabled = mtFigure.disabled = mtFillBtn.disabled = !b;
-      if(document.activeElement !== mtPhrase) mtPhrase.value = b ? b.p : '';
-      if(document.activeElement !== mtFigure) mtFigure.value = b ? b.f : '';
-    }
-  }
-
-  // The list of sections, one row each: where it is (a press goes there), its dance, from step 3 its
-  // beats per bar, and what it still needs.
-  function secStatus(sec){
-    if(detectJob && detectJob.k === sec.k) return ['erkenne …', ''];
-    if(mtStep === 1) return sec.key ? ['✓', 'ok'] : ['Tanz fehlt', 'warn'];
-    if(!sec.beats.length) return ['noch keine Schläge', mtStep === 2 ? 'warn' : ''];
-    var tempo = sectionTempo(sec);
-    if(mtStep === 2) return tempo ? [(tempo.off ? '⚠ ' : '✓ ') + tempo.text, tempo.off ? 'warn' : 'ok'] : [sec.beats.length + ' Schläge', ''];
-    if(!sec.bars.length) return ['1 fehlt', 'warn'];
-    if(mtStep === 5){
-      var n = sec.bars.filter(function(b){ return b.p; }).length, nf = sec.bars.filter(function(b){ return b.f; }).length;
-      return [n + ' von ' + sec.bars.length + ' Takten mit Phrasierung' + (nf ? ', ' + nf + ' mit Figur' : ''), n === sec.bars.length ? 'ok' : ''];
-    }
-    return ['✓ ' + sec.bars.length + ' Takte', 'ok'];
-  }
+  // One row per section; the open one has the editor (mkEdit) right after it. The editor is never
+  // taken out while it stays open, so a field in it keeps its focus.
   function renderSecList(mm){
-    var ae = document.activeElement, row0 = ae && mtSecsEl.contains(ae) ? ae.closest('.mt-sec') : null;
-    var focus = row0 ? {k: row0.dataset.k, cls: ae.className.split(' ').filter(function(c){ return c.indexOf('mt-sec-') === 0; })[0]} : null;
-    mtSecsEl.innerHTML = '';
-    var cs = getComputedStyle(mtBackdrop), dur = songDur();
+    var ae = document.activeElement, focusK = ae && ae.classList.contains('mk-sec-head') ? +ae.parentNode.dataset.k : null;
+    if(mtOpen < 0 && mkEditEl.parentNode === mtSecsEl) mkListEl.appendChild(mkEditEl);
+    mkEditEl.hidden = mtOpen < 0;
+    Array.prototype.slice.call(mtSecsEl.querySelectorAll('.mk-sec')).forEach(function(r){ r.remove(); });
+    if(!songDur()) return;
+    var inPlace = mkEditEl.parentNode === mtSecsEl, dur = songDur(), labels = secLabels(mm.secs);
+    var cuts = mm.secs.map(function(s){ return {t: s.start}; }), bilder = mm.secs.map(function(){ return 0; });
+    syncTimes().forEach(function(t){ if(t !== null) bilder[sectionIndexAt(cuts, t)]++; }); // js/stage.js, js/state.js
     mm.secs.forEach(function(sec){
-      var row = document.createElement('div'), n = sec.k + 1, end = Math.min(sec.end, dur || sec.end);
-      row.className = 'mt-sec' + (sec.k === mtSeen.cur ? ' is-cur' : '');
-      row.setAttribute('role', 'listitem');
-      row.dataset.k = sec.k;
-      var go = row.appendChild(document.createElement('button'));
-      go.type = 'button';
-      go.className = 'mt-sec-go';
-      go.setAttribute('aria-label', 'Abschnitt ' + n + ', ' + formatTime(sec.start) + ' bis ' + formatTime(end) + ' – dorthin springen');
-      var dot = go.appendChild(document.createElement('i'));
-      dot.className = 'mt-dot';
-      dot.style.background = cs.getPropertyValue(SEC_COLORS[sec.k % 3][0]);
-      go.appendChild(document.createTextNode(n));
-      var time = go.appendChild(document.createElement('span'));
-      time.className = 'mt-sec-time';
-      time.textContent = formatTime(sec.start) + '–' + formatTime(end);
-      go.addEventListener('click', function(){
-        mtSel = null; mtCut = mtStep === 1 && sec.k ? sec.k : -1;
-        var first = sec.bars[0];
-        if(mtStep === 5 && first) mtBar = first.t;
-        seek(mtStep === 5 && first ? first.t : sec.start);
-        renderMusikView();
-      });
-      var sel = row.appendChild(document.createElement('select'));
-      sel.className = 'mt-sec-dance';
-      sel.setAttribute('aria-label', 'Tanz in Abschnitt ' + n);
-      if(!sec.key) sel.add(new Option('Tanz wählen …', ''));
-      BEAT_DANCES.forEach(function(d){ sel.add(new Option(d.name, d.key)); });
-      sel.add(new Option('anderer Tanz', DANCE_OTHER));
-      sel.value = sec.key;
-      sel.addEventListener('change', function(){ setDance(sec.k, sel.value); });
-      // The Abschnitt's name where it shall not just be called by its dance (#2274) — shown everywhere.
-      var nm = row.appendChild(document.createElement('input'));
-      nm.type = 'text'; nm.maxLength = SEC_NAME_MAX; nm.spellcheck = false;
-      nm.className = 'coord-input mt-sec-name';
-      nm.value = sec.name;
-      nm.placeholder = 'Eigener Name';
-      nm.title = 'Name des Abschnitts in Bildern, Ablauf, PDF und Video – leer: der Tanz';
-      nm.setAttribute('aria-label', 'Name von Abschnitt ' + n + ' (leer: der Tanz)');
-      nm.addEventListener('change', function(){ setSecName(sec.k, nm.value); });
-      nm.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); nm.blur(); } });
-      if(mtStep >= 3){
-        var per = row.appendChild(document.createElement('label'));
-        per.className = 'mt-sec-per';
-        var inp = per.appendChild(document.createElement('input'));
-        inp.type = 'number'; inp.min = 1; inp.max = 12; inp.step = 1; inp.inputMode = 'numeric';
-        inp.className = 'coord-input mt-sec-perin';
-        inp.value = sec.per;
-        inp.setAttribute('aria-label', 'Schläge je Takt in Abschnitt ' + n);
-        per.appendChild(document.createTextNode('Schläge je Takt'));
-        inp.addEventListener('change', function(){ setPer(sec.k, inp.value); });
-        inp.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); inp.blur(); } });
-      }
-      var st = secStatus(sec), status = row.appendChild(document.createElement('span'));
-      status.className = 'mt-sec-status' + (st[1] ? ' is-' + st[1] : '');
-      status.textContent = st[0];
-      var act = null;
-      if(mtStep === 1 && sec.k){
-        act = document.createElement('button');
-        act.textContent = 'Grenze davor entfernen';
-        act.addEventListener('click', function(){ removeCut(sec.k); });
-      }else if(mtStep === 2){
-        act = document.createElement('button');
-        act.textContent = sec.beats.length ? 'Neu erkennen' : 'Erkennen';
-        act.disabled = !!detectJob;
-        act.addEventListener('click', function(){ detectAsk([sec], act); });
-      }
-      if(act){
-        act.type = 'button';
-        act.className = 'btn-ghost mt-sec-act' + (mtStep === 1 ? ' danger' : '');
-        row.appendChild(act);
-      }
-      mtSecsEl.appendChild(row);
+      var k = sec.k, open = k === mtOpen, end = Math.min(sec.end, dur), st = secStatus(sec), dance = danceLabel(sec), n = bilder[k];
+      var row = document.createElement('div');
+      row.className = 'mk-sec' + (open ? ' is-open' : '');
+      row.dataset.k = k;
+      var head = row.appendChild(document.createElement('button'));
+      head.type = 'button';
+      head.className = 'mk-sec-head';
+      head.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if(open) head.setAttribute('aria-controls', 'mkEdit');
+      function cell(cls, text){ var el = head.appendChild(document.createElement('span')); el.className = cls; if(text !== undefined) el.textContent = text; return el; }
+      cell('mk-chev').appendChild(svgIcon('chevron-right', 14));
+      var nameCell = cell('mk-c-name'), dot = nameCell.appendChild(document.createElement('i'));
+      dot.className = 'mk-dot';
+      dot.style.background = 'var(' + SEC_COLORS[k % 3][0] + ')';
+      var txt = nameCell.appendChild(document.createElement('span'));
+      txt.className = 'mk-txt';
+      var nm = txt.appendChild(document.createElement('span'));
+      nm.className = 'mk-nm';
+      nm.appendChild(document.createElement('b')).textContent = labels[k] || 'Abschnitt ' + (k + 1);
+      if(sec.name && dance) nm.appendChild(document.createElement('em')).textContent = '(' + dance + ')';
+      // on the phone under the name: „0:38.7 · 17 Takte · 4/4-Takt · 3 Bilder“
+      txt.appendChild(document.createElement('span')).textContent = [formatTime(sec.start, 1), sec.bars.length ? plural(sec.bars.length, 'Takt', 'Takte') : 'ohne Takte', sec.per + '/4-Takt', n ? plural(n, 'Bild', 'Bilder') : 'keine Bilder'].join(' · ');
+      txt.lastChild.className = 'mk-meta';
+      cell('mk-c-time', formatTime(sec.start, 1) + '–' + formatTime(end, 1));
+      cell('mk-c-dance', dance || '–');
+      cell('r mk-c-num', String(sec.per));
+      cell('r mk-c-num', sec.bars.length ? String(sec.bars.length) : '–');
+      cell('r mk-c-num', n ? String(n) : '–');
+      var status = cell('mk-c-st').appendChild(document.createElement('span'));
+      status.className = 'mk-st is-' + st[1];
+      if(st[1] === 'warn') status.appendChild(document.createElement('i')).className = 'mk-warn-ico';
+      if(st[0] === 'Tempo prüfen'){ status.appendChild(document.createElement('span')).textContent = 'Tempo '; status.lastChild.className = 'mk-long'; status.append('prüfen'); }
+      else status.append(st[0]);
+      if(st[1] === 'ok') status.setAttribute('aria-label', 'fertig');
+      head.addEventListener('click', function(){ openSec(k); });
+      if(inPlace && k <= mtOpen) mtSecsEl.insertBefore(row, mkEditEl); else mtSecsEl.appendChild(row);
     });
-    if(focus){
-      var again = mtSecsEl.querySelector('.mt-sec[data-k="' + focus.k + '"] .' + (focus.cls || 'mt-sec-go'));
-      (again || mtLupe).focus({preventScroll: true}); // its row is gone (a cut removed): back to the Lupe
+    if(mtOpen >= 0 && !inPlace) mtSecsEl.insertBefore(mkEditEl, mtSecsEl.children[mtOpen].nextSibling);
+    if(focusK !== null){
+      var again = mtSecsEl.querySelector('.mk-sec[data-k="' + focusK + '"] .mk-sec-head');
+      if(again) again.focus({preventScroll: true});
     }
   }
+  // Opens section k (closes it when it is the open one); paused outside it, the play position goes to
+  // its start, so play, "Jetzt" and "Schlag hier setzen" act there.
+  function openSec(k){
+    mtOpen = mtOpen === k ? -1 : k;
+    mtSel = null; mtCut = -1; mkZoom = null; markerSel = null; // js/marker.js
+    mtSay('');
+    var sec = mtOpenSec();
+    mtBar = sec && sec.bars.length ? sec.bars[0].t : null;
+    if(sec && songAudioEl.paused && !inRange(songAudioEl.currentTime, sec.start, sec.end)) seek(sec.start);
+    renderMusikView();
+    var row = mtSecsEl.querySelector('.mk-sec[data-k="' + k + '"]');
+    if(row) row.scrollIntoView({block: 'nearest'});
+  }
 
-  /* ---------- the view's actions ---------- */
+  // The open section's fields and the buttons for what is selected.
+  function renderEditor(){
+    var sec = mtOpenSec(), ro = !musikCanEdit();
+    if(!sec) return;
+    var ae = document.activeElement;
+    if(ae !== mkDance){
+      mkDance.innerHTML = '';
+      if(!sec.key) mkDance.add(new Option('Tanz wählen …', ''));
+      BEAT_DANCES.forEach(function(d){ mkDance.add(new Option(d.name, d.key)); });
+      mkDance.add(new Option('anderer Tanz', DANCE_OTHER));
+      mkDance.value = sec.key;
+    }
+    if(ae !== mkName) mkName.value = sec.name;
+    if(ae !== mkPer) mkPer.value = sec.per;
+    mkDance.disabled = ro;
+    mkName.readOnly = mkPer.readOnly = ro;
+    var tempo = sectionTempo(sec);
+    mkTempo.hidden = !tempo;
+    if(tempo){
+      mkTempo.textContent = tempo.text;
+      mkTempo.classList.toggle('is-warn', tempo.off);
+      if(tempo.off) mkTempo.insertBefore(document.createElement('i'), mkTempo.firstChild).className = 'mk-warn-ico';
+    }
+    mtCutDelBtn.hidden = !sec.k;
+    mkRedetectBtn.textContent = sec.beats.length ? 'Schläge neu erkennen' : 'Schläge erkennen';
+    mkRedetectBtn.disabled = !!detectJob || findingCuts;
+    var sel = mtSel, own = sel !== null && sec.ones.indexOf(sel) !== -1;
+    mtBeatInfo.textContent = '';
+    if(sel !== null){ mtBeatInfo.appendChild(document.createElement('b')).textContent = 'Schlag ' + formatTime(sel, 2); mtBeatInfo.append(' gewählt'); }
+    else mtBeatInfo.textContent = 'Kein Schlag gewählt';
+    mtBeatDelBtn.disabled = sel === null;
+    mtOneBtn.disabled = !allBeats().length;
+    mtOneBtn.textContent = own ? 'Keine feste 1 mehr' : 'Das ist die 1';
+    mtRestartBtn.hidden = !(sel !== null && sec.ones.length && !own);
+    mtBeatAddBtn.disabled = !songDur();
+    mtShiftBtns.forEach(function(b){ b.disabled = !sec.beats.length; });
+    // The bar shown: the one picked, else the selected beat's or the play position's in this section, else its first.
+    var b = mtBar !== null ? barOf(mtBar) : null;
+    if(!b || b.sec.k !== sec.k){
+      b = [mtSel !== null ? barAt(mtSel) : null, barAt(songAudioEl.currentTime), sec.bars[0]].filter(function(x){ return x && x.sec.k === sec.k; })[0] || null;
+      mtBar = b ? b.t : null;
+    }
+    mkBarRow.hidden = !sec.bars.length;
+    mtPhraseLabel.textContent = b ? 'Takt ' + b.n : 'Takt';
+    mtPhrase.disabled = mtFigure.disabled = mtFillBtn.disabled = !b;
+    mtPhrase.readOnly = mtFigure.readOnly = ro;
+    if(ae !== mtPhrase) mtPhrase.value = b ? b.p : '';
+    if(ae !== mtFigure) mtFigure.value = b ? b.f : '';
+    updateZoomBtns();
+  }
+  function updateZoomBtns(){
+    var v = waveView();
+    mkZoomOut.disabled = !v || !v.zoomed;
+    mkZoomIn.disabled = !v || v.t1 - v.t0 <= 1.01;
+  }
 
+  /* ---------- the open section's beats: what is in view ---------- */
+
+  // The open section with 0.3 s around it — by default as much of it as keeps the beats 9 px apart
+  // (a finger, 22 px, on touch), from its start; zoomed or paged on, mkZoom. null without one.
+  function waveView(){
+    var sec = mtOpenSec(), dur = songDur();
+    if(!sec || !dur) return null;
+    var lo = Math.max(0, sec.start - 0.3), hi = Math.min(dur, Math.min(sec.end, dur) + 0.3), full = hi - lo, g = sec.beats;
+    var gap = g.length > 1 ? (g[g.length - 1] - g[0]) / (g.length - 1) : 0, W = mtLupe.clientWidth || 600;
+    var span = mkZoom ? mkZoom.span : gap > 0 ? W / (coarseMq.matches ? 22 : 9) * gap : full;
+    span = Math.min(full, Math.max(1, span));
+    var t0 = Math.min(hi - span, Math.max(lo, mkZoom ? mkZoom.start : lo));
+    return {t0: t0, t1: t0 + span, lo: lo, hi: hi, zoomed: span < full - 0.01};
+  }
+  function wavePct(t){ var v = waveView(); return v ? (t - v.t0) / (v.t1 - v.t0) * 100 : 0; }
+  function waveTimeAt(clientX){ var v = waveView(); return v ? timeAtX(mtLupe, clientX, v) : 0; }
+  function waveSet(v, span, start){
+    mkZoom = {span: span, start: Math.min(v.hi - span, Math.max(v.lo, start))};
+    mtSeen.drawn = null;
+  }
+  // factor < 1 zooms in, around `at` (default: the play position where it is in view).
+  function waveZoom(factor, at){
+    var v = waveView();
+    if(!v) return;
+    var span = Math.min(v.hi - v.lo, Math.max(1, (v.t1 - v.t0) * factor)), t = songAudioEl.currentTime;
+    if(at === undefined) at = t >= v.t0 && t <= v.t1 ? t : (v.t0 + v.t1) / 2;
+    waveSet(v, span, at - (at - v.t0) / (v.t1 - v.t0) * span);
+    updateZoomBtns();
+  }
+  // Pages the view so t is in it (a mark nudged with − / +).
+  function waveShow(t){
+    var v = waveView();
+    if(v && (t < v.t0 || t > v.t1)) waveSet(v, v.t1 - v.t0, t - (v.t1 - v.t0) / 3);
+  }
+
+  /* ---------- the page's actions ---------- */
+
+  // The open section after its sections changed: the one that now holds its start.
+  function keepOpen(start){ if(start !== null) mtOpen = secAt(start).k; }
   function addCutHere(eventTime){
-    var t = roundMs(timeNow(eventTime)), dur = songDur(), m = musicCopy(), near = nearestIn(state.beats, t);
+    var t = roundMs(timeNow(eventTime)), dur = songDur(), m = musicCopy(), near = nearestIn(state.beats, t), open = mtOpenSec();
     if(near !== null && Math.abs(near - t) < CUT_BEAT_GAP) t = near; // a beat right there: the cut is that beat
     if(t < 1 || t > dur - 1){ mtSay('So nah am Anfang oder Ende des Lieds braucht es keine Grenze.'); return; }
     if(m.sections.some(function(s){ return Math.abs(s.t - t) < 1; })){ mtSay('Hier ist schon eine Grenze.'); return; }
     m.sections.push({t: t});
     m.sections.sort(function(a, b){ return a.t - b.t; });
-    mtSay('');
     setMusic(state.beats, m);
+    keepOpen(open && open.start);
     mtCut = secAt(t).k;
-    mtSay('Grenze bei ' + formatTime(t, 1) + ' gesetzt. Abschnitt ' + (mtCut + 1) + ' braucht noch seinen Tanz (Liste unten).');
+    mtSay('Grenze bei ' + formatTime(t, 1) + ' gesetzt – Abschnitt ' + (mtCut + 1) + ' braucht noch seinen Tanz.');
     renderMusikView();
   }
   function removeCut(k){
-    var m = musicCopy();
+    var m = musicCopy(), open = mtOpenSec();
     if(!(k > 0 && k < m.sections.length)) return;
     var at = m.sections[k].t, back = nearestIn(state.beats, at);
     m.sections.splice(k, 1);
@@ -889,6 +892,8 @@
     mtCut = -1;
     mtSay('Grenze entfernt – Abschnitt ' + (k + 1) + ' gehört jetzt zu Abschnitt ' + k + '.');
     setMusic(state.beats, m);
+    keepOpen(open && (open.k === k ? at - 0.001 : open.start));
+    renderMusikView();
   }
   // The cut before section k at t, kept half a second from its neighbours; live: during a drag.
   function moveCut(k, t, base, live){
@@ -901,7 +906,7 @@
     if(!s) return;
     if(key) s.dance = key; else delete s.dance;
     delete s.per; // the new dance's beats per bar
-    mtSay(had ? 'Tanz geändert. Passen die Schläge oder die 1 hier nicht mehr, in Schritt 2 „Neu erkennen“.' : '');
+    mtSay(had ? 'Tanz geändert. Passen die Schläge oder die 1 nicht mehr: „Schläge neu erkennen“.' : '');
     setMusic(state.beats, m);
   }
   function setSecName(k, value){
@@ -928,10 +933,10 @@
         ? 'Achtung, an den Takten hängen ' + tied + '. Die 1 bleibt, wo ein neuer Schlag auf ihr liegt, und alles rückt auf den nächsten neuen Takt. Liegen die neuen Schläge deutlich anders, kann dabei etwas verrutschen oder wegfallen – dann Rückgängig (Strg+Z).'
         : 'Die KI schlägt auch die 1 neu vor.'));
   }
-  // t becomes a 1. restart: one more 1, the count starts again there (step 4); else the 1 that
-  // counts at t moves there (step 3: "where is the 1?" — set once, moved when it was wrong).
+  // t becomes a 1. restart: one more 1, the count starts again there ("Ab hier neu zählen"); else the
+  // 1 that counts at t moves there ("Das ist die 1": set once, moved when it was wrong).
   function makeOne(t, restart){
-    if(t === null){ mtSay('Erst in Schritt 2 die Schläge erkennen.'); return; }
+    if(t === null){ mtSay('Erst Schläge erkennen oder setzen.'); return; }
     var sec = secAt(t), m = musicCopy(), own = sec.ones;
     if(!restart && own.length){
       var counting = own.filter(function(x){ return x <= t; }).pop();
@@ -943,16 +948,21 @@
     setMusic(state.beats, m);
     var n = secAt(t).bars.length;
     mtSay((restart ? 'Ab ' + formatTime(t, 2) + ' zählt die App neu. ' : 'Die 1 sitzt bei ' + formatTime(t, 2) + ' – ') + secTitle(sec) + ' hat jetzt ' + n + ' Takte. '
-      + (beatClickOn ? 'Hör mit, ob die hohen Klicks auf der 1 liegen.' : 'Schalte „Klicks“ ein: die 1 klickt höher.'));
+      + (beatClickOn ? 'Hör mit, ob die hohen Klicks auf der 1 liegen.' : 'Mit „Klicks“ klickt die 1 höher.'));
   }
   function removeOne(t){
     var m = musicCopy(), sec = secAt(t);
     m.ones = m.ones.filter(function(x){ return x !== t; });
     setMusic(state.beats, m);
-    mtSay(sec.ones.length > 1 ? 'Keine feste 1 mehr bei ' + formatTime(t, 2) + ' – die Takte zählen von der 1 davor weiter.' : secTitle(sec) + ' hat jetzt keine 1 mehr – in Schritt 4 eine festlegen.');
+    mtSay(sec.ones.length > 1 ? 'Keine feste 1 mehr bei ' + formatTime(t, 2) + ' – die Takte zählen von der 1 davor weiter.' : secTitle(sec) + ' hat jetzt keine 1 mehr.');
+  }
+  // "Das ist die 1" and the key 1: on the selected beat that already is its own 1, that 1 goes.
+  function oneAction(eventTime){
+    var t = beatNow(eventTime);
+    if(t !== null && songAudioEl.paused && t === mtSel && secAt(t).ones.indexOf(t) !== -1) removeOne(t); else makeOne(t, false);
   }
   function deleteBeat(t){
-    if(isCut(t)){ mtSay('Das ist eine Grenze – sie zählt als Schlag. Entfernen: Rechtsklick auf die Grenze (oder in Schritt 1 „Grenze davor entfernen“).'); return; }
+    if(isCut(t)){ mtSay('Das ist eine Grenze – sie zählt als Schlag. Entfernen: Rechtsklick auf die Grenze oder „Grenze davor entfernen“.'); return; }
     var counted = secAt(t).bars.length > 0;
     mtSel = null;
     setMusic((state.beats || []).filter(function(x){ return x !== t; }), musicCopy());
@@ -967,21 +977,23 @@
     mtSay('Schlag bei ' + formatTime(t, 2) + ' gesetzt.' + (secAt(t).bars.length ? ' Die Takte dahinter zählen neu.' : ''));
     renderMusikView();
   }
-  // The section the shift buttons act on: while playing the one heard, else the selected beat's.
-  function shiftSec(){ return secAt(songAudioEl.paused && mtSel !== null ? mtSel : heardSongTime()); }
+  // The section "Alle früher / später" acts on: the open one, else the one heard or selected.
+  function shiftSec(){ return mtOpenSec() || secAt(songAudioEl.paused && mtSel !== null ? mtSel : heardSongTime()); }
   function shiftBy(d){
-    var sec = shiftSec(), r =shiftedSection({beats: state.beats, music: state.music}, sec.k, d);
+    var sec = shiftSec(), r = shiftedSection({beats: state.beats, music: state.music}, sec.k, d);
     if(!r) return;
     if(mtSel !== null && inRange(mtSel, sec.start, sec.end)) mtSel = roundMs(mtSel + r.d);
     setMusic(r.beats, r.music);
     var ms = Math.round(Math.abs(r.d) * 1000);
     mtSay(ms ? 'Alle Schläge in ' + secTitle(sec) + ' ' + ms + ' ms ' + (r.d < 0 ? 'früher' : 'später') + '.' : 'Weiter geht es nicht – sonst rücken die Schläge in den Nachbarabschnitt.');
   }
-  // field: mtPhrase or mtFigure to type into, else none.
+  // field: mtPhrase or mtFigure to type into, else none. A bar of another section opens that one.
   function selectBar(b, field){
     if(!b) return;
+    if(b.sec.k !== mtOpen){ mtOpen = b.sec.k; mtSel = null; mtCut = -1; mkZoom = null; }
     mtBar = b.t;
     seek(b.t);
+    waveShow(b.t);
     renderMusikView();
     if(!field) return;
     field.value = field === mtFigure ? b.f : b.p; // the field keeps what is typed only while it stays on one bar
@@ -1008,25 +1020,17 @@
     setMusic(state.beats, m);
     mtSay(n ? '„' + text + '“ für ' + n + (n === 1 ? ' leeren Takt' : ' leere Takte') + ' danach übernommen.' : 'Danach ist kein Takt des Abschnitts mehr leer.');
   }
-  // The previous or next beat (dir -1 / 1) from the selected one or the play position, selected.
+  // The previous or next beat of the open section (dir -1 / 1) from the selected one or the play
+  // position, selected; its bar becomes the one shown.
   function stepBeat(dir){
-    var beats = allBeats(), from = mtSel !== null ? mtSel : songAudioEl.currentTime, i = lowerBound(beats, from);
-    var t = dir > 0 ? beats[mtSel !== null ? i + 1 : (beats[i] - from < 0.01 ? i + 1 : i)] : beats[i - 1];
-    if(t === undefined){ if(!beats.length) seek(from + dir); return; }
+    var sec = mtOpenSec(), beats = sec ? sec.beats : allBeats(), from = mtSel !== null ? mtSel : songAudioEl.currentTime, i = lowerBound(beats, from);
+    var t = dir > 0 ? beats[mtSel !== null && beats[i] === mtSel ? i + 1 : (beats[i] - from < 0.01 ? i + 1 : i)] : beats[i - 1];
+    if(t === undefined) return;
     mtSel = t;
+    var b = barAt(t);
+    if(b && b.sec.k === mtOpen) mtBar = b.t;
     seek(t);
-    renderMusikView();
-  }
-  function stepBarSel(dir){
-    var bars = music().bars, cur = mtBar !== null ? barOf(mtBar) : barAt(songAudioEl.currentTime), i = cur ? bars.indexOf(cur) : -1;
-    selectBar(bars[i < 0 ? 0 : i + dir], null);
-  }
-  function setStep(n){
-    mtStep = n;
-    mtCut = -1;
-    mtSel = null;
-    mtSay('');
-    if(n === 5 && mtBar === null){ var b = barAt(heardSongTime()) || music().bars[0]; mtBar = b ? b.t : null; }
+    waveShow(t);
     renderMusikView();
   }
 
@@ -1034,7 +1038,7 @@
   // the song has no sections yet.
   function prefillSections(){
     var dur = songDur();
-    if(state.music || !dur) return false;
+    if(state.music || !dur || !musikCanEdit()) return false;
     var secs = [];
     abschnittSections(state.formations).forEach(function(s, k){
       var d = danceOfName(s.name), last = secs[secs.length - 1];
@@ -1047,98 +1051,68 @@
     return true;
   }
 
+  // js/main.js shows and hides the page with its tab.
   function openMusikView(){
-    if(!state.song || !state.song.url) return;
-    markerBackdrop.hidden = true;
-    mtBackdrop.hidden = false;
+    var was = musikView.hidden;
+    musikView.hidden = false;
     loadWavePeaks(); // js/marker.js
-    mtSel = null; mtCut = -1; mtBar = null; mtNote = '';
-    var filled = prefillSections(), done = stepsDone(music());
-    mtStep = filled || !done[1] ? 1 : !done[2] ? 2 : 3;
+    if(was){ mtSel = null; mtCut = -1; mtSay(''); }
+    prefillSections();
+    updateMarkerWarnings(); // js/marker.js
     renderBeats();
-    syncPlayIcon();
-    if(!mtRaf) mtRaf = requestAnimationFrame(mtFrame);
-    requestAnimationFrame(function(){ mtLupe.focus({preventScroll: true}); });
+    if(!mtRaf) mtRaf = requestAnimationFrame(mkFrame);
   }
-  // leave: switching to another page (js/main.js), not back to the Bild-Marken.
-  function closeMusikView(leave){
-    if(mtBackdrop.hidden) return;
-    mtLupePtr = null;
-    songAudioEl.pause();
+  function closeMusikView(){
+    if(musikView.hidden) return;
+    mtPtr = null;
+    if(!songAudioEl.paused) songAudioEl.pause();
     saveStateDebounced.flush();
-    mtBackdrop.hidden = true;
-    if(leave === true) return;
-    openMarkerModal(); // js/marker.js — on to the Bild-Marken
-    document.getElementById('markerBtn').focus();
+    musikView.hidden = true;
   }
-  document.getElementById('musikOpenBtn').addEventListener('click', openMusikView);
-  document.getElementById('mtCloseBtn').addEventListener('click', function(){ closeMusikView(); });
-  document.getElementById('mtDoneBtn').addEventListener('click', function(){ closeMusikView(); });
-  document.getElementById('mtUndoBtn').addEventListener('click', function(){ historyUndo(); });
-  document.getElementById('mtRedoBtn').addEventListener('click', function(){ historyRedo(); });
-  document.getElementById('mtResetBtn').addEventListener('click', function(){
-    confirmDelete('Grenzen, Schläge, die 1, Phrasierung und Figuren dieses Lieds löschen?', function(){
-      mtSel = null; mtCut = -1; mtBar = null;
-      setMusic(null, null);
-      if(!prefillSections()) mtSay('Alles zurückgesetzt.');
-      setStep(1);
-    }, document.getElementById('mtResetBtn'), 'Zurücksetzen');
-  });
-  var mtBackdropDown = false; // a drag that ends outside the dialog is not a click on the backdrop
-  mtBackdrop.addEventListener('pointerdown', function(e){ mtBackdropDown = e.target === mtBackdrop; });
-  mtBackdrop.addEventListener('click', function(e){ if(e.target === mtBackdrop && mtBackdropDown) closeMusikView(); });
-  mtStepBtns.forEach(function(btn){ btn.addEventListener('click', function(){ setStep(+btn.dataset.step); }); });
-  mtNextBtn.addEventListener('click', function(){ setStep(mtStep + 1); });
-  function togglePlay(){
-    if(!state.song || !state.song.url) return;
-    if(songAudioEl.paused) songAudioEl.play().catch(function(){}); else holdSong();
-  }
-  // Pause where the song is heard (Bluetooth delay, js/playback.js), so the picture doesn't jump
-  // ahead and play carries on from there.
+  function openMarkerModal(){ openMusikView(); } // js/export.js calls it after a state swap
+  songAudioEl.addEventListener('durationchange', function(){ if(!musikView.hidden) prefillSections(); });
+  ['emptied', 'loadstart'].forEach(function(t){ songAudioEl.addEventListener(t, renderMusikView); });
+
+  // What the page shows: while playing, what is heard — but not before where play started, until
+  // the sound arrives there.
+  var mtPlayFrom = 0;
+  ['play', 'seeking'].forEach(function(t){ songAudioEl.addEventListener(t, function(){ mtPlayFrom = songAudioEl.currentTime; }); });
+  function viewTime(){ return songAudioEl.paused ? songAudioEl.currentTime : Math.max(mtPlayFrom, heardSongTime()); }
+  // Pause where the song is heard (Bluetooth delay, js/playback.js), so what is grabbed stays put.
   function holdSong(){
     var h = heardSongTime();
     songAudioEl.pause();
     songAudioEl.currentTime = h;
   }
-  // What the view shows: while playing, what is heard — but not before where play started, until
-  // the sound arrives there.
-  var mtPlayFrom = 0;
-  ['play', 'seeking'].forEach(function(t){ songAudioEl.addEventListener(t, function(){ mtPlayFrom = songAudioEl.currentTime; }); });
-  function viewTime(){ return songAudioEl.paused ? songAudioEl.currentTime : Math.max(mtPlayFrom, heardSongTime()); }
-  function syncPlayIcon(){
-    var paused = songAudioEl.paused;
-    mtIconPlay.hidden = !paused; mtIconPause.hidden = paused;
-    mtPlayBtn.setAttribute('aria-label', paused ? 'Abspielen' : 'Anhalten');
-  }
-  ['play', 'pause'].forEach(function(t){ songAudioEl.addEventListener(t, function(){ if(!mtBackdrop.hidden){ syncPlayIcon(); updatePanels(); } }); });
-  songAudioEl.addEventListener('durationchange', function(){ if(!mtBackdrop.hidden && prefillSections()) setStep(1); });
-  mtPlayBtn.addEventListener('click', togglePlay);
-  mtClickBtn.addEventListener('click', toggleClicks);
-  mtCutBtn.addEventListener('pointerdown', function(e){ if(e.button === 0){ e.preventDefault(); mtCutBtn.dataset.at = e.timeStamp; addCutHere(e.timeStamp); } });
-  mtOneBtn.addEventListener('pointerdown', function(e){ if(e.button === 0){ e.preventDefault(); mtOneBtn.dataset.at = e.timeStamp; makeOne(beatNow(e.timeStamp), false); } });
+
+  /* ---------- the buttons ---------- */
+
   // On press, not on release: a click comes a good bit after the finger lands. The click that
   // follows a press is no second one; Enter on the focused button still counts.
-  [[mtCutBtn, addCutHere], [mtOneBtn, function(at){ makeOne(beatNow(at), false); }]].forEach(function(x){
+  [[mtCutBtn, addCutHere], [mtOneBtn, oneAction]].forEach(function(x){
+    x[0].addEventListener('pointerdown', function(e){ if(e.button === 0){ e.preventDefault(); x[0].dataset.at = e.timeStamp; x[1](e.timeStamp); } });
     x[0].addEventListener('click', function(e){ if(e.timeStamp - (+x[0].dataset.at || -Infinity) > 1000) x[1](e.timeStamp); });
   });
-  mtCutDelBtn.addEventListener('click', function(){ removeCut(mtCut); });
+  mtRestartBtn.addEventListener('click', function(){ if(mtSel !== null) makeOne(mtSel, true); });
+  mtCutDelBtn.addEventListener('click', function(){ removeCut(mtOpen); });
+  mkRedetectBtn.addEventListener('click', function(){ var sec = mtOpenSec(); if(sec) detectAsk([sec], mkRedetectBtn); });
   // Grenzen erkennen lassen (#2193): replaces the Grenzen and dances, so it asks first when there are any.
   var findingCuts = false;
   function findCuts(){
     if(findingCuts || !state.song || !state.song.blob) return;
     findingCuts = true;
-    mtFindCutsBtn.disabled = true;
     mtSay('Die KI hört sich das ganze Lied an – einen Moment.');
+    renderMusikView();
     aiFindSections(state.song.blob).then(function(found){
       var m = musicCopy();
       m.sections = found;
+      mtOpen = -1; mtCut = -1;
       setMusic(state.beats, m);
-      mtCut = -1;
       mtSay(found.length === 1 ? 'Die KI hört durchgehend ' + (danceByKey(found[0].dance) || {name: 'einen anderen Tanz'}).name + ' – keine Grenze gesetzt.'
-        : found.length + ' Abschnitte erkannt. Bitte die Grenzen in der Lupe und die Tänze in der Liste prüfen.');
+        : found.length + ' Abschnitte erkannt. Bitte Grenzen und Tänze prüfen.');
     }, function(){
       mtSay('Die KI konnte nicht geladen werden (offline?). Grenzen bitte von Hand setzen.');
-    }).then(function(){ findingCuts = false; mtFindCutsBtn.disabled = false; renderMusikView(); });
+    }).then(function(){ findingCuts = false; renderMusikView(); });
   }
   mtFindCutsBtn.addEventListener('click', function(){
     var secs = music().secs;
@@ -1150,13 +1124,24 @@
     var secs = music().secs, missing = secs.filter(function(s){ return !s.beats.length; });
     detectAsk(missing.length ? missing : secs, mtDetectBtn);
   });
-  mtShiftBtns.forEach(function(btn){ btn.addEventListener('click', function(){ shiftBy(+btn.dataset.shift); }); });
+  document.getElementById('mtResetBtn').addEventListener('click', function(){
+    confirmDelete('Grenzen, Schläge, die 1, Phrasierung und Figuren dieses Lieds löschen?', function(){
+      mtSel = null; mtCut = -1; mtBar = null; mtOpen = -1;
+      setMusic(null, null);
+      if(!prefillSections()) mtSay('Alles zurückgesetzt.');
+    }, songMenuWrap.querySelector('button'), 'Zurücksetzen');
+  });
+  // ±10 ms, with Umschalt ±50 ms.
+  mtShiftBtns.forEach(function(btn){ btn.addEventListener('click', function(e){ shiftBy(+btn.dataset.shift * (e.shiftKey ? 5 : 1)); }); });
   mtBeatAddBtn.addEventListener('click', function(e){ addBeatHere(e.timeStamp); });
   mtBeatDelBtn.addEventListener('click', function(){ if(mtSel !== null) deleteBeat(mtSel); });
-  mtBeatOneBtn.addEventListener('click', function(){
-    if(mtSel === null) return;
-    if(secAt(mtSel).ones.indexOf(mtSel) !== -1) removeOne(mtSel); else makeOne(mtSel, true);
-  });
+  mkPlaySecBtn.addEventListener('click', function(){ var sec = mtOpenSec(); if(sec) playSection(sec); }); // js/music.js
+  mkZoomIn.addEventListener('click', function(){ waveZoom(0.5); });
+  mkZoomOut.addEventListener('click', function(){ waveZoom(2); });
+  mkDance.addEventListener('change', function(){ if(mtOpen >= 0) setDance(mtOpen, mkDance.value); });
+  mkName.addEventListener('change', function(){ if(mtOpen >= 0) setSecName(mtOpen, mkName.value); });
+  mkPer.addEventListener('change', function(){ if(mtOpen >= 0) setPer(mtOpen, mkPer.value); });
+  [mkName, mkPer].forEach(function(f){ f.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); f.blur(); } }); });
   // Enter: the same field a bar on (Shift: back); Tab: Phrasierung → Figur → the next bar's Phrasierung.
   [[mtPhrase, 'phrases'], [mtFigure, 'figures']].forEach(function(x){
     var field = x[0];
@@ -1175,30 +1160,35 @@
   });
   mtFillBtn.addEventListener('click', fillEmptyBars);
 
-  // Keys while the view is open (not while typing; the confirm popup goes first).
+  // Keys while the page is open (not while typing; a dialog goes first). A view-only link plays and
+  // steps through the beats, nothing more.
   document.addEventListener('keydown', function(e){
-    if(mtBackdrop.hidden || !confirmBackdrop.hidden) return;
+    if(musikView.hidden || document.querySelector('.modal-backdrop:not([hidden])')) return;
     var ae = document.activeElement, typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable);
     if(e.key === 'Escape'){
-      e.stopImmediatePropagation(); // not also the Marker dialog this returns to (js/main.js)
-      if(ae === mtPhrase || ae === mtFigure) mtLupe.focus(); else closeMusikView();
+      if(ae === mtPhrase || ae === mtFigure){ mtLupe.focus(); e.preventDefault(); return; }
+      if(typing || mtOpen < 0) return;
+      var k = mtOpen;
+      openSec(k);
+      var head = mtSecsEl.querySelector('.mk-sec[data-k="' + k + '"] .mk-sec-head');
+      if(head) head.focus();
+      e.preventDefault();
       return;
     }
-    if(typing || e.ctrlKey || e.metaKey || e.altKey || e.repeat && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    var k = e.key, done = true;
-    if(k === ' ') togglePlay(); // also on a focused button: the one just pressed shouldn't fire again
-    else if((k === 'g' || k === 'G') && mtStep === 1) addCutHere(e.timeStamp);
-    else if(k === '1' && mtStep === 4) makeOne(beatNow(e.timeStamp), false);
-    else if(k === '1' && mtStep === 3){ var t = beatNow(e.timeStamp); if(t !== null && mtSel === t && secAt(t).ones.indexOf(t) !== -1) removeOne(t); else makeOne(t, true); }
-    else if((k === 's' || k === 'S') && mtStep === 3) addBeatHere(e.timeStamp);
-    else if((k === 'Delete' || k === 'Backspace') && mtStep === 3 && mtSel !== null) deleteBeat(mtSel);
-    else if((k === 'Delete' || k === 'Backspace') && mtStep === 1 && mtCut > 0) removeCut(mtCut);
-    else if((k === 'ArrowLeft' || k === 'ArrowRight') && (ae === mtLupe || ae === document.body || !ae || ae.tagName === 'BUTTON' || ae === mtOverview)){
-      var dir = k === 'ArrowRight' ? 1 : -1;
-      if(e.shiftKey && mtStep === 3) shiftBy(dir * 0.01);
-      else if(e.shiftKey && mtStep === 1 && mtCut > 0) moveCut(mtCut, music().secs[mtCut].start + dir * 0.1);
-      else if(mtStep === 5) stepBarSel(dir);
-      else if(mtStep >= 2 && state.beats) stepBeat(dir);
+    if(typing || e.ctrlKey || e.metaKey || e.altKey || e.repeat && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' || !songDur()) return;
+    var key = e.key, edit = musikCanEdit(), done = true;
+    if(key === ' ') toggleMusic(); // js/music.js — also on a focused button: the one just pressed shouldn't fire again
+    else if(edit && (key === 'g' || key === 'G')) addCutHere(e.timeStamp);
+    else if(edit && e.code === 'Digit1' && e.shiftKey) makeOne(beatNow(e.timeStamp), true);
+    else if(edit && key === '1') oneAction(e.timeStamp);
+    else if(edit && (key === 's' || key === 'S')) addBeatHere(e.timeStamp);
+    else if(edit && (key === 'Delete' || key === 'Backspace') && mtCut > 0 && (mtSel === null || isCut(mtSel))) removeCut(mtCut);
+    else if(edit && (key === 'Delete' || key === 'Backspace') && mtSel !== null) deleteBeat(mtSel);
+    else if((key === 'ArrowLeft' || key === 'ArrowRight') && (!ae || ae === document.body || ae === mtLupe || ae === mtOverview || ae.tagName === 'BUTTON')){
+      var dir = key === 'ArrowRight' ? 1 : -1;
+      if(e.shiftKey && edit && mtCut > 0) moveCut(mtCut, music().secs[mtCut].start + dir * 0.1);
+      else if(e.shiftKey && edit) shiftBy(dir * 0.01);
+      else if(mtOpen >= 0 && state.beats) stepBeat(dir);
       else seek(songAudioEl.currentTime + dir);
     }else done = false;
     if(done){ e.preventDefault(); e.stopImmediatePropagation(); }
@@ -1215,10 +1205,10 @@
     return g;
   }
   function mtColors(){
-    var cs = getComputedStyle(mtBackdrop);
+    var cs = getComputedStyle(musikView);
     function v(n){ return cs.getPropertyValue(n).trim(); }
-    return {ink: v('--ink'), ink2: v('--ink-2'), ink3: v('--ink-3'), panel: v('--panel'), panel3: v('--panel-3'), accent: v('--accent'), accentWash: v('--accent-wash'),
-      pair: v('--pair'), split: v('--split'), font: cs.fontFamily,
+    return {ink: v('--ink'), ink2: v('--ink-2'), ink3: v('--ink-3'), panel: v('--panel'), panel3: v('--panel-3'), line: v('--line-strong'), accent: v('--accent'), accentWash: v('--accent-wash'),
+      pair: v('--pair'), split: v('--split'), warn: v('--warn-ink'), font: cs.fontFamily,
       sec: SEC_COLORS.map(function(c){ return v(c[0]); }), wash: SEC_COLORS.map(function(c){ return v(c[1]); })};
   }
   // The loudest moment per pixel of the song from t0 to t1 (wavePeaks from js/marker.js), as bars.
@@ -1267,157 +1257,189 @@
   }
   if(window.ResizeObserver) new ResizeObserver(function(){ drawDockTimeline(); }).observe(scrubWave);
 
-  // The Lupe: a few seconds around what is heard — 8 on a wide screen, about 4 on a phone, so the
-  // beats stay a finger apart.
-  function lupeView(){
-    var W = mtLupe.clientWidth || 1, span = Math.min(8, Math.max(4, W / 90)), c = viewTime();
-    return {c: c, t0: c - span / 2, t1: c + span / 2, W: W, pps: W / span};
+  // A small warning triangle with its ! (canvas), its tip at (x, y), h tall.
+  function drawWarn(g, x, y, h, col, bg){
+    g.fillStyle = col;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + h * 0.58, y + h); g.lineTo(x - h * 0.58, y + h); g.closePath(); g.fill();
+    g.fillStyle = bg;
+    g.fillRect(x - 0.75, y + h * 0.35, 1.5, h * 0.35);
+    g.fillRect(x - 0.75, y + h * 0.78, 1.5, 1.5);
   }
-  function drawOverview(col){
+  // A section's name on the strip, as long as it fits: „1. Langsamer Walzer“, „1. LW“, „LW“ or nothing.
+  function stripLabel(g, sec, label, room){
+    var abbr = !sec.name && DANCE_ABBR[sec.key];
+    var tries = [label].concat(abbr ? [label.split('.')[0] + '. ' + abbr, abbr] : []);
+    for(var i = 0; i < tries.length; i++) if(tries[i] && g.measureText(tries[i]).width <= room) return tries[i];
+    return '';
+  }
+  // The strip: the whole song, its sections as bands with their names (⚠ where the tempo is off),
+  // the waveform, the cuts, the open section framed, the play position.
+  function drawStrip(col, t){
     var g = fitCanvas(mtOverview), W = mtOverview.clientWidth, H = mtOverview.clientHeight, dur = songDur();
-    if(!W || !dur) return;
-    var X = function(t){ return t / dur * W; }, v = lupeView();
-    g.font = '700 10px ' + col.font;
-    music().secs.forEach(function(sec){
-      var a = X(sec.start), b = X(Math.min(sec.end, dur));
-      g.fillStyle = col.wash[sec.k % 3]; g.fillRect(a, 0, b - a, H);
-      if(sec.k){ g.fillStyle = col.split; g.fillRect(a - 1, 0, 2, H); }
-      g.fillStyle = col.sec[sec.k % 3];
-      if(b - a > 14) g.fillText(String(sec.k + 1) + (b - a > 90 && secName(sec) ? ' ' + secName(sec) : ''), a + 4, 11);
-    });
-    g.fillStyle = col.ink3; g.globalAlpha = 0.7;
-    drawWave(g, 0, dur, W, 14, H - 16);
-    g.globalAlpha = 1;
-    g.strokeStyle = col.accent; g.lineWidth = 1.5;
-    g.strokeRect(Math.max(1, X(v.t0)), 1, Math.max(3, X(v.t1) - X(v.t0)), H - 2);
-    g.fillStyle = col.ink; g.fillRect(X(v.c) - 1, 0, 2, H);
-  }
-  function drawLupe(col){
-    var g = fitCanvas(mtLupe), W = mtLupe.clientWidth, H = mtLupe.clientHeight, dur = songDur(), v = lupeView();
-    if(!W || !dur) return;
-    var X = function(t){ return (t - v.t0) * v.pps; }, mm = music(), top = 18, foot = 18, phraseY = H - foot - 6;
+    if(!W || !H || !dur) return;
+    var X = function(x){ return x / dur * W; }, mm = music(), labels = secLabels(mm.secs), top = 18;
+    g.font = '600 11px ' + col.font;
+    g.textBaseline = 'middle';
     mm.secs.forEach(function(sec){
-      var a = Math.max(0, X(sec.start)), b = Math.min(W, X(Math.min(sec.end, dur)));
-      if(b > a){ g.fillStyle = col.wash[sec.k % 3]; g.fillRect(a, 0, b - a, H); }
+      var a = X(sec.start), b = X(Math.min(sec.end, dur)), warn = (sectionTempo(sec) || {}).off;
+      g.fillStyle = col.wash[sec.k % 3]; g.fillRect(a, 0, b - a, H);
+      var text = stripLabel(g, sec, labels[sec.k], b - a - 10 - (warn ? 16 : 0)), x = a + 5;
+      g.fillStyle = col.sec[sec.k % 3];
+      if(text){ g.fillText(text, x, top / 2 + 1); x += g.measureText(text).width + 9; }
+      else x += 5;
+      if(warn && b - a > 16) drawWarn(g, x, 3, 11, col.warn, col.panel);
     });
-    g.fillStyle = col.panel3; // before and after the song
-    if(X(0) > 0) g.fillRect(0, 0, X(0), H);
-    if(X(dur) < W) g.fillRect(X(dur), 0, W - X(dur), H);
-    var selBar = mtStep === 5 && mtBar !== null ? barOf(mtBar) : null;
-    if(selBar){ g.fillStyle = col.accentWash; g.fillRect(X(selBar.t), 0, X(selBar.end) - X(selBar.t), H); }
     g.fillStyle = col.ink3; g.globalAlpha = 0.55;
-    drawWave(g, v.t0, v.t1, W, top + 4, H - top - foot - 30);
+    drawWave(g, 0, dur, W, top + 1, H - top - 3);
     g.globalAlpha = 1;
-    // Beats as thin lines, the bars' 1s as thick ones with the bar's number; a triangle on a 1 the user set.
+    mm.secs.forEach(function(sec){
+      if(!sec.k) return;
+      var on = sec.k === mtCut;
+      g.fillStyle = on ? col.accent : col.line;
+      g.fillRect(Math.round(X(sec.start)) - (on ? 1 : 0), 0, on ? 3 : 1, H);
+    });
+    var open = mtOpenSec();
+    if(open){
+      g.strokeStyle = col.accent; g.lineWidth = 2;
+      g.strokeRect(X(open.start) + 1, 1, Math.max(2, X(Math.min(open.end, dur)) - X(open.start) - 2), H - 2);
+    }
+    var px = Math.round(X(t));
+    g.fillStyle = col.ink; g.fillRect(px - 1, 0, 2, H);
+    g.beginPath(); g.moveTo(px - 5, 0); g.lineTo(px + 5, 0); g.lineTo(px, 6); g.closePath(); g.fill();
+  }
+  /* The open section's beats over its waveform: on top the lane of the Bild-Marken flags (js/marker.js,
+     --mk-flags), then the bar numbers; bar starts thick in green, the other beats thin, a triangle on
+     a 1 set by hand; the selected bar washed, the selected beat framed, the cuts with a grip, the
+     Phrasierung and Figur at the bottom where they fit. */
+  function drawLupe(col, t, v){
+    var g = fitCanvas(mtLupe), W = mtLupe.clientWidth, H = mtLupe.clientHeight, dur = songDur(), sec = mtOpenSec();
+    if(!W || !H || !sec || !dur) return;
+    var pps = W / (v.t1 - v.t0), X = function(x){ return (x - v.t0) * pps; }, mm = music();
+    var lane = parseFloat(getComputedStyle(mtLupe.parentNode).getPropertyValue('--mk-flags')) || 24, top = lane + 16;
+    var texts = sec.bars.some(function(b){ return b.p || b.f; }), foot = texts ? 20 : 2, bottom = H - foot;
+    var a = X(sec.start), b = X(Math.min(sec.end, dur));
+    g.fillStyle = col.panel3; g.fillRect(0, 0, W, H); // outside the section
+    g.fillStyle = col.panel; g.fillRect(a, 0, b - a, H);
+    g.fillStyle = col.wash[sec.k % 3]; g.fillRect(a, 0, b - a, H);
+    var selBar = mtBar !== null ? barOf(mtBar) : null;
+    if(selBar && selBar.sec.k === sec.k){ g.fillStyle = col.accentWash; g.fillRect(X(selBar.t), top, X(selBar.end) - X(selBar.t), bottom - top); }
+    g.fillStyle = col.ink3; g.globalAlpha = 0.5;
+    drawWave(g, v.t0, v.t1, W, top + 4, bottom - top - 8);
+    g.globalAlpha = 1;
     var beats = allBeats(), ones = new Set(state.music ? state.music.ones : []);
     for(var i = lowerBound(beats, v.t0 - 0.2); i < beats.length && beats[i] <= v.t1 + 0.2; i++){
-      var t = beats[i], x = X(t), bar = mm.starts.has(t);
+      var bt = beats[i], x = X(bt), bar = mm.starts.has(bt);
       g.fillStyle = bar ? col.pair : col.ink2;
-      g.globalAlpha = bar ? 1 : 0.6;
-      g.fillRect(x - (bar ? 1.5 : 0.5), top, bar ? 3 : 1, H - top - foot);
+      g.globalAlpha = bar ? 1 : 0.45;
+      g.fillRect(x - (bar ? 1.25 : 0.5), top, bar ? 2.5 : 1, bottom - top);
       g.globalAlpha = 1;
-      if(ones.has(t)){ g.beginPath(); g.moveTo(x - 6, top - 7); g.lineTo(x + 6, top - 7); g.lineTo(x, top + 2); g.closePath(); g.fill(); }
+      if(ones.has(bt)){ g.beginPath(); g.moveTo(x - 5, top); g.lineTo(x + 5, top); g.lineTo(x, top + 7); g.closePath(); g.fill(); }
     }
-    g.textBaseline = 'alphabetic';
-    mm.bars.forEach(function(b){
-      if(b.end < v.t0 || b.t > v.t1) return;
-      var x = X(b.t), w = X(b.end) - x - 6;
-      g.fillStyle = col.pair; g.font = '800 11px ' + col.font;
-      g.fillText(String(b.n), x + (ones.has(b.t) ? 8 : 4), 12);
-      if((b.p || b.f) && w > 10){
-        var fx = x + 5;
-        g.save(); g.beginPath(); g.rect(x + 3, phraseY - 13, w, 17); g.clip();
-        g.font = '600 12px ' + col.font;
-        if(b.p){ g.fillStyle = col.ink; g.fillText(b.p, fx, phraseY); fx += g.measureText(b.p).width + 8; }
-        if(b.f){ g.fillStyle = col.ink2; g.fillText(b.f, fx, phraseY); }
-        g.restore();
-      }
-    });
-    // The cuts, and each section's name at the bottom of the part of it in view.
-    mm.secs.forEach(function(sec){
-      var a = X(sec.start), b = X(Math.min(sec.end, dur));
-      if(b < 0 || a > W) return;
-      if(sec.k){
-        var on = mtStep === 1 && sec.k === mtCut;
-        g.fillStyle = on ? col.accent : col.split;
-        g.fillRect(a - (on ? 2.5 : 1.5), 0, on ? 5 : 3, H);
-      }
-      g.fillStyle = col.sec[sec.k % 3]; g.font = '700 11px ' + col.font;
-      var label = (sec.k + 1) + (secName(sec) ? ' ' + secName(sec) : ''), lx = Math.max(a, 0) + 6;
-      if(b - lx > g.measureText(label).width + 4) g.fillText(label, lx, H - 5);
+    // Bar numbers, as densely as they stay readable.
+    var inView = sec.bars.filter(function(br){ return br.end >= v.t0 && br.t <= v.t1; }), barPx = sec.bars.length ? pps * (sec.bars[sec.bars.length - 1].end - sec.bars[0].t) / sec.bars.length : 0, step = 1;
+    while(step < 64 && step * barPx < 20) step *= 2;
+    g.textBaseline = 'middle';
+    g.font = '700 11px ' + col.font;
+    g.fillStyle = col.pair;
+    inView.forEach(function(br){ if((br.n - 1) % step === 0) g.fillText(String(br.n), X(br.t) + 3, lane + 8); });
+    if(texts){ // only what fits whole into its bar
+      g.textBaseline = 'alphabetic';
+      inView.forEach(function(br){
+        var fx = X(br.t) + 4, room = X(br.end) - fx - 4;
+        g.font = '600 11px ' + col.font;
+        if(br.p && g.measureText(br.p).width <= room){ g.fillStyle = col.ink; g.fillText(br.p, fx, H - 6); room -= g.measureText(br.p).width + 6; fx += g.measureText(br.p).width + 6; }
+        g.font = '400 11px ' + col.font;
+        if(br.f && g.measureText(br.f).width <= room){ g.fillStyle = col.ink2; g.fillText(br.f, fx, H - 6); }
+      });
+    }
+    // The cuts at both ends, the selected one in blue, with a grip to show they can be dragged.
+    mm.secs.forEach(function(s){
+      if(!s.k || (s.k !== sec.k && s.k !== sec.k + 1)) return;
+      var cx = Math.round(X(s.start)), on = s.k === mtCut;
+      if(cx < -4 || cx > W + 4) return;
+      g.fillStyle = on ? col.accent : col.split;
+      g.fillRect(cx - 1, 0, 2, H);
+      if(musikCanEdit()){ g.beginPath(); g.roundRect ? g.roundRect(cx - 3, top + (bottom - top) / 2 - 10, 6, 20, 3) : g.rect(cx - 3, top + (bottom - top) / 2 - 10, 6, 20); g.fill(); }
     });
     if(mtSel !== null && mtSel >= v.t0 - 0.1 && mtSel <= v.t1 + 0.1){
-      var sx = X(mtSel);
       g.strokeStyle = col.accent; g.lineWidth = 2;
-      g.strokeRect(sx - 7, top - 1, 14, H - top - foot + 2);
+      g.strokeRect(X(mtSel) - 6, top, 12, bottom - top);
     }
-    g.fillStyle = col.ink; g.fillRect(X(v.c) - 1, 0, 2, H);
-    g.beginPath(); g.moveTo(X(v.c) - 5, 0); g.lineTo(X(v.c) + 5, 0); g.lineTo(X(v.c), 6); g.closePath(); g.fill();
+    var px = X(t);
+    if(px >= -2 && px <= W + 2){
+      g.fillStyle = col.ink; g.fillRect(px - 1, lane, 2, H - lane);
+      g.beginPath(); g.moveTo(px - 5, lane); g.lineTo(px + 5, lane); g.lineTo(px, lane + 6); g.closePath(); g.fill();
+    }
   }
-  // While the view is open: drawn again whenever what it shows changed; a state swapped from outside
-  // (Rückgängig, a share update) builds the panels again.
-  function mtFrame(){
+  // While the page is open: drawn again whenever what it shows changed; a state swapped from outside
+  // (Rückgängig, a share update) builds the list again. Playing past the beats' view pages it on.
+  var mkThemeMq = window.matchMedia('(prefers-color-scheme: dark)');
+  mkThemeMq.addEventListener('change', function(){ mtSeen.drawn = null; renderMusikView(); });
+  function mkFrame(){
     mtRaf = 0;
-    if(mtBackdrop.hidden) return;
-    mtRaf = requestAnimationFrame(mtFrame);
-    if(mtSeen.state !== state || mtSeen.beats !== state.beats || mtSeen.music !== state.music) renderMusikView();
-    var t = viewTime(), key = [t, mtLupe.clientWidth, mtOverview.clientWidth, !!wavePeaks, mtSel, mtCut, mtBar, mtStep].join('|');
+    if(musikView.hidden) return;
+    mtRaf = requestAnimationFrame(mkFrame);
+    if(mtSeen.state !== state || mtSeen.beats !== state.beats || mtSeen.music !== state.music || mtSeen.dur !== songDur()) renderMusikView();
+    if(!state.song || !songDur()) return;
+    var t = viewTime(), v = waveView();
+    if(v && !mtPtr && t !== mtSeen.t && t >= v.lo && t <= v.hi && (t < v.t0 || t > v.t1 - (v.t1 - v.t0) * 0.02)){
+      waveSet(v, v.t1 - v.t0, t - (v.t1 - v.t0) * 0.05);
+      v = waveView();
+    }
+    mtSeen.t = t;
+    var vk = v ? v.t0 + '|' + v.t1 : '', theme = document.documentElement.getAttribute('data-theme');
+    var key = [t, mtLupe.clientWidth, mtLupe.clientHeight, mtOverview.clientWidth, mtOverview.clientHeight, !!wavePeaks, mtSel, mtCut, mtBar, mtOpen, vk, theme].join('|');
     if(key !== mtSeen.drawn){
       mtSeen.drawn = key;
       var col = mtColors();
-      drawOverview(col);
-      drawLupe(col);
-      mtTimeEl.textContent = formatTime(t) + ' / ' + formatTime(songDur());
+      drawStrip(col, t);
+      if(v) drawLupe(col, t, v);
+      updateMusicTime(t); // js/music.js
     }
-    var cur = secAt(t).k;
-    if(cur !== mtSeen.cur || mtSeen.playing !== !songAudioEl.paused){
-      Array.prototype.forEach.call(mtSecsEl.children, function(row){ row.classList.toggle('is-cur', +row.dataset.k === cur); });
-      updatePanels();
-    }
+    if(vk !== mtSeen.vk || theme !== mtSeen.theme){ mtSeen.vk = vk; mtSeen.theme = theme; renderMarkerFlags(); updateZoomBtns(); }
+    markCurrentBild(t); // js/marker.js
   }
 
-  /* ---------- pressing and dragging in the overview and the Lupe ---------- */
+  /* ---------- pressing and dragging on the strip and the beats ---------- */
 
-  var mtLupePtr = null, mtLastTouch = false;
-  mtOverview.addEventListener('pointerdown', function(e){
-    if(e.button !== 0 || !songDur()) return;
-    var rect = mtOverview.getBoundingClientRect(), at = function(x){ return (x - rect.left) / rect.width * songDur(); };
-    mtOverview.setPointerCapture(e.pointerId);
-    mtSel = null;
-    seek(at(e.clientX));
-    var move = function(ev){ seek(at(ev.clientX)); }, up = function(){ mtOverview.removeEventListener('pointermove', move); mtOverview.removeEventListener('pointerup', up); mtOverview.removeEventListener('pointercancel', up); renderMusikView(); };
-    mtOverview.addEventListener('pointermove', move);
-    mtOverview.addEventListener('pointerup', up);
-    mtOverview.addEventListener('pointercancel', up);
-  });
-  // The cut (its section's k) within reach px of clientX in the Lupe or the overview, or -1.
-  function cutNear(canvas, clientX, reach){
-    var rect = canvas.getBoundingClientRect(), v = lupeView(), dur = songDur(), best = -1, dist = Infinity;
-    var pps = canvas === mtLupe ? v.pps : rect.width / (dur || 1), t = canvas === mtLupe ? v.t0 + (clientX - rect.left) / pps : (clientX - rect.left) / pps;
-    music().secs.forEach(function(s){ var dd = Math.abs(s.start - t) * pps; if(s.k && dd <= reach && dd < dist){ best = s.k; dist = dd; } });
+  function canvasView(c){ if(c === mtLupe) return waveView(); var d = songDur(); return d ? {t0: 0, t1: d} : null; }
+  function timeAtX(c, clientX, v){ var r = c.getBoundingClientRect(); return v.t0 + (clientX - r.left) / (r.width || 1) * (v.t1 - v.t0); }
+  // The cut (its section's k) within reach px of clientX, or -1; never on a view-only link.
+  function cutNear(c, clientX, reach){
+    var v = canvasView(c);
+    if(!v || !musikCanEdit()) return -1;
+    var pps = c.getBoundingClientRect().width / (v.t1 - v.t0), t = timeAtX(c, clientX, v), best = -1, dist = Infinity;
+    music().secs.forEach(function(s){ var d = Math.abs(s.start - t) * pps; if(s.k && d <= reach && d < dist){ best = s.k; dist = d; } });
     return best;
   }
-  // Holding the Lupe stops the song where it is heard, so what is grabbed stays under the pointer;
+  // Holding the beats stops the song where it is heard, so what is grabbed stays under the pointer;
   // letting go plays on from where it was let go.
-  mtLupe.addEventListener('pointerdown', function(e){
+  var mtPtr = null, mtLastTouch = false;
+  function pressCanvas(e){
+    var c = e.currentTarget;
     mtLastTouch = e.pointerType !== 'mouse';
-    if(e.button !== 0 || !songDur() || mtLupePtr) return;
+    if(e.button !== 0 || mtPtr) return;
+    var v = canvasView(c);
+    if(!v) return;
     var resume = !songAudioEl.paused;
     if(resume) holdSong();
-    var v = lupeView(), rect = mtLupe.getBoundingClientRect(), t = v.t0 + (e.clientX - rect.left) / v.pps, reach = e.pointerType === 'mouse' ? 8 : 18;
-    var p = mtLupePtr = {id: e.pointerId, x: e.clientX, v: v, t: t, from: songAudioEl.currentTime, moved: false, cut: cutNear(mtLupe, e.clientX, reach), beat: null, resume: resume};
-    if(p.cut < 0 && mtStep >= 2){ var b = nearestIn(allBeats(), t); if(b !== null && Math.abs(b - t) * v.pps <= reach) p.beat = b; }
+    var reach = e.pointerType === 'mouse' ? 8 : 18, pps = c.getBoundingClientRect().width / (v.t1 - v.t0), t = timeAtX(c, e.clientX, v);
+    var p = mtPtr = {c: c, id: e.pointerId, x: e.clientX, v: v, pps: pps, t: t, moved: false, cut: cutNear(c, e.clientX, reach), beat: null, resume: resume};
+    if(c === mtLupe && p.cut < 0){ var b = nearestIn(allBeats(), t); if(b !== null && Math.abs(b - t) * pps <= reach) p.beat = b; }
     if(p.cut > 0) p.base = {beats: state.beats, music: state.music};
-    if(mtStep === 3 && p.beat !== null && p.beat === mtSel) p.base = {beats: state.beats, music: state.music, k: secAt(p.beat).k};
-    mtLupe.setPointerCapture(e.pointerId);
-    mtLupe.focus({preventScroll: true});
+    else if(p.beat !== null && p.beat === mtSel && musikCanEdit() && !isCut(p.beat)) p.base = {beats: state.beats, music: state.music, k: secAt(p.beat).k};
+    c.setPointerCapture(e.pointerId);
+    if(c === mtLupe) c.focus({preventScroll: true});
     e.preventDefault();
-  });
-  mtLupe.addEventListener('pointermove', function(e){
-    var p = mtLupePtr;
+  }
+  function moveCanvas(e){
+    var p = mtPtr, c = e.currentTarget;
     if(!p){ // the mouse shows what can be dragged
-      if(e.pointerType === 'mouse') mtLupe.style.cursor = cutNear(mtLupe, e.clientX, 8) > 0 ? 'col-resize'
-        : mtStep === 3 && mtSel !== null && Math.abs(lupeView().t0 + (e.clientX - mtLupe.getBoundingClientRect().left) / lupeView().pps - mtSel) * lupeView().pps <= 8 ? 'ew-resize' : '';
+      if(e.pointerType !== 'mouse') return;
+      var v = canvasView(c);
+      c.style.cursor = cutNear(c, e.clientX, 8) > 0 ? 'col-resize'
+        : c === mtLupe && v && mtSel !== null && musikCanEdit() && Math.abs(timeAtX(c, e.clientX, v) - mtSel) * c.getBoundingClientRect().width / (v.t1 - v.t0) <= 8 ? 'ew-resize'
+        : c === mtLupe && v && v.zoomed ? 'grab' : '';
       return;
     }
     if(e.pointerId !== p.id) return;
@@ -1426,35 +1448,43 @@
     p.moved = true;
     if(p.cut > 0){
       // A cut dropped near a beat lands on it.
-      var t = p.base.music.sections[p.cut].t + dx / p.v.pps, b = nearestIn(p.base.beats, t);
-      moveCut(p.cut, b !== null && Math.abs(b - t) * p.v.pps <= 6 ? b : t, p.base, true);
+      var t = p.base.music.sections[p.cut].t + dx / p.pps, b = nearestIn(p.base.beats, t);
+      moveCut(p.cut, b !== null && Math.abs(b - t) * p.pps <= 6 ? b : t, p.base, true);
     }else if(p.base){
-      var r = shiftedSection(p.base, p.base.k, dx / p.v.pps);
+      var r = shiftedSection(p.base, p.base.k, dx / p.pps);
       if(r){ mtSel = roundMs(p.beat + r.d); setMusic(r.beats, r.music, true); }
-    }else seek(p.from - dx / p.v.pps); // scrub
-  });
-  function endLupePtr(e){
-    var p = mtLupePtr;
+    }else if(p.c === mtLupe && p.v.zoomed){ waveSet(p.v, p.v.t1 - p.v.t0, p.v.t0 - dx / p.pps); renderMarkerFlags(); }
+    else seek(p.t + dx / p.pps); // scrub
+  }
+  function endCanvas(e){
+    var p = mtPtr;
     if(!p || e.pointerId !== p.id) return;
-    mtLupePtr = null;
+    mtPtr = null;
     if(e.type === 'pointercancel'){
       if(p.moved && p.base){ state.beats = p.base.beats; state.music = p.base.music; renderBeats(); }
     }else if(p.moved){
       if(p.cut > 0){ mtCut = p.cut; setMusic(state.beats, state.music); mtSay('Grenze verschoben auf ' + formatTime(music().secs[p.cut].start, 2) + '.'); }
       else if(p.base){ setMusic(state.beats, state.music); var ms = Math.round((mtSel - p.beat) * 1000); mtSay('Alle Schläge in ' + secTitle(secAt(mtSel)) + ' ' + Math.abs(ms) + ' ms ' + (ms < 0 ? 'früher' : 'später') + '.'); }
     }else{
-      // A tap: go there; on a cut or a beat also select it (a cut is a beat too), in step 5 the bar.
-      var t = p.cut > 0 ? music().secs[p.cut].start : p.beat !== null ? p.beat : p.t, b = mtStep === 5 ? barAt(t) : null;
+      // A tap goes there; on the beats a cut or a beat is also selected (a cut is a beat too), and its bar shown.
+      var t = p.cut > 0 ? music().secs[p.cut].start : p.beat !== null ? p.beat : p.t;
       mtCut = p.cut;
-      if(b) selectBar(b, mtPhrase);
-      else{ mtSel = mtStep >= 2 && (p.cut > 0 || p.beat !== null) ? t : null; seek(t); renderMusikView(); }
+      if(p.c === mtLupe){
+        mtSel = p.cut > 0 || p.beat !== null ? t : null;
+        var b = barAt(t);
+        if(b && b.sec.k === mtOpen) mtBar = b.t;
+      }
+      seek(t);
+      renderMusikView();
     }
-    if(p.resume) songAudioEl.play().catch(function(){});
+    if(p.resume) playMusicFrom(songAudioEl.currentTime); // js/music.js
   }
-  mtLupe.addEventListener('pointerup', endLupePtr);
-  mtLupe.addEventListener('pointercancel', endLupePtr);
-  // Right-click on a cut removes it (with a finger the long press only selects: no menu there).
-  [mtLupe, mtOverview].forEach(function(c){
+  [mtOverview, mtLupe].forEach(function(c){
+    c.addEventListener('pointerdown', pressCanvas);
+    c.addEventListener('pointermove', moveCanvas);
+    c.addEventListener('pointerup', endCanvas);
+    c.addEventListener('pointercancel', endCanvas);
+    // Right-click on a cut removes it (with a finger the long press only selects: no menu there).
     c.addEventListener('contextmenu', function(e){
       var k = cutNear(c, e.clientX, c === mtLupe ? 10 : 6);
       if(k < 0) return;
@@ -1462,5 +1492,12 @@
       if(!mtLastTouch) removeCut(k);
     });
   });
-  mtOverview.addEventListener('pointerdown', function(e){ mtLastTouch = e.pointerType !== 'mouse'; }, true);
-  window.addEventListener('resize', function(){ mtSeen.drawn = null; if(!markerBackdrop.hidden) drawBeatTicks(); });
+  // The wheel zooms the beats around the pointer; with Umschalt (or sideways) it pans them.
+  mtLupe.addEventListener('wheel', function(e){
+    var v = waveView();
+    if(!v) return;
+    e.preventDefault();
+    if(e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)){
+      if(v.zoomed){ waveSet(v, v.t1 - v.t0, v.t0 + (e.deltaX || e.deltaY) / (mtLupe.clientWidth || 1) * (v.t1 - v.t0)); renderMarkerFlags(); }
+    }else waveZoom(e.deltaY > 0 ? 1.25 : 0.8, timeAtX(mtLupe, e.clientX, v));
+  }, {passive: false});

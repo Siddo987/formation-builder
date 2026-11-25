@@ -1,31 +1,20 @@
 "use strict";
 
-/* ---------- Nur Musik: play just the song, without animating the stage ---------- */
+/* ---------- the Musik page's player (#2275): one for the whole page ----------
+   Plays the song alone, without animating the stage — to listen, set marks and rehearse: from any
+   point (a time typed into the readout), from a Bild or an Abschnitt with a Vorlauf, optionally
+   stopping at the next Bild (an Abschnitt stops at its end). The Tempo button holds the song's speed
+   (the same value as the dock's tempo chip), the Vorlauf and that stop. It shares songAudioEl with
+   sync playback; musicOnlyActive only marks that *this* player started it. Any pause of the element
+   (ours, the song ending, leaving the page) clears it. The popovers of the page are wired here too. */
 
-  // For rehearsing with the song alone — start at a typed-in time or at any Bild's marker, and
-  // optionally stop at the next marker so one section can be practised on its own. Shares
-  // songAudioEl with sync playback and the marker modal's preview; musicOnlyActive only marks that
-  // *this* feature started it. Any pause of the element (ours, the marker modal's, the song ending,
-  // closing the dialog) clears it.
-  var musicOnlyBtn = document.getElementById('musicOnlyBtn');
-  var musicBackdrop = document.getElementById('musicBackdrop');
-  var musicCloseBtn = document.getElementById('musicCloseBtn');
-  var musicNoSongHint = document.getElementById('musicNoSongHint');
-  var musicSongArea = document.getElementById('musicSongArea');
   var musicPlayBtn = document.getElementById('musicPlayBtn');
   var musicIconPlay = document.getElementById('musicIconPlay');
   var musicIconPause = document.getElementById('musicIconPause');
-  var musicTimeReadout = document.getElementById('musicTimeReadout');
-  var musicCurrentBild = document.getElementById('musicCurrentBild');
-  var musicTimelineEl = document.getElementById('musicTimeline');
-  var musicTimelinePlayed = document.getElementById('musicTimelinePlayed');
-  var musicTimelineFlags = document.getElementById('musicTimelineFlags');
-  var musicTimelineHead = document.getElementById('musicTimelineHead');
   var musicStartInput = document.getElementById('musicStartInput');
-  var musicStartBtn = document.getElementById('musicStartBtn');
+  var musicDurOut = document.getElementById('musicDurOut');
+  var musicTempoBtn = document.getElementById('musicTempoBtn');
   var musicStopAtNext = document.getElementById('musicStopAtNext');
-  var musicMarkerList = document.getElementById('musicMarkerList');
-  var musicNoMarkersHint = document.getElementById('musicNoMarkersHint');
   var musicPrerollInput = document.getElementById('musicPrerollInput');
   var musicRateSlider = document.getElementById('musicRateSlider');
   var musicRateInput = document.getElementById('musicRateInput');
@@ -33,10 +22,10 @@
 
   var musicOnlyActive = false;
   var musicStopAt = null;
-  var musicAnchor = 0; // where "am nächsten Marker anhalten" counts from — the marker, not the Vorlauf start
+  var musicAnchor = 0; // where "am nächsten Bild anhalten" counts from — the Bild, not the Vorlauf start
   var musicRafId = 0;
 
-  // "Vorlauf": starting at a Bild's marker begins this many seconds earlier, to hear the run-up.
+  // "Vorlauf": starting at a Bild or Abschnitt begins this many seconds earlier, to hear the run-up.
   // A personal rehearsal habit rather than part of the choreography, so it lives in localStorage
   // instead of the project (and isn't shared).
   var PREROLL_KEY = 'aufstellung-music-preroll';
@@ -46,10 +35,6 @@
   }
 
   function hasSong(){ return !!(state.song && state.song.url); }
-  function songDuration(){
-    var d = songAudioEl.duration;
-    return (isFinite(d) && d > 0) ? d : 0;
-  }
 
   // First marker strictly after t (small epsilon so starting exactly on a marker doesn't
   // immediately count that same marker as "the next one").
@@ -59,24 +44,17 @@
     return null;
   }
 
-  // The Bild whose section the song is currently in — the last marker at or before ct.
-  function markerIdxAt(ct){
-    var pts = markerWaypoints(), idx = -1;
-    for(var i = 0; i < pts.length; i++){ if(pts[i].time <= ct + 0.05) idx = pts[i].idx; else break; }
-    return idx;
-  }
-
-  // anchor: the marker a Vorlauf start leads up to, so stopping at the next marker doesn't stop
-  // right at that one. Defaults to t itself.
-  function playMusicFrom(t, anchor){
+  // anchor: the Bild a Vorlauf start leads up to, so stopping at the next Bild doesn't stop right at
+  // that one (defaults to t itself); stopAt: where to stop instead (an Abschnitt's end).
+  function playMusicFrom(t, anchor, stopAt){
     if(!hasSong()) return;
-    if(playing) pausePlayback(); // never animate alongside — that's the regular play button
+    if(playing) pausePlayback(); // never animate alongside — that's the dock's play button
     t = Math.max(0, t || 0);
-    var dur = songDuration();
+    var dur = songDur();
     if(dur > 0) t = Math.min(t, dur);
     songAudioEl.currentTime = t;
     musicAnchor = Math.max(t, anchor || 0);
-    musicStopAt = musicStopAtNext.checked ? nextMarkerAfter(musicAnchor) : null;
+    musicStopAt = stopAt !== undefined ? stopAt : musicStopAtNext.checked ? nextMarkerAfter(musicAnchor) : null;
     musicOnlyActive = true;
     songAudioEl.play().catch(function(){ stopMusicOnly(); });
     cancelAnimationFrame(musicRafId);
@@ -93,8 +71,8 @@
     updateMusicUI();
   }
 
-  // rAF rather than the element's timeupdate (only ~4×/s) so "am nächsten Marker anhalten" stops
-  // close to the marker instead of up to a quarter second into the next section.
+  // rAF rather than the element's timeupdate (only ~4×/s) so a stop lands close to the Bild instead of
+  // up to a quarter second into the next part.
   function musicTick(){
     if(!musicOnlyActive) return;
     if(musicStopAt !== null && songAudioEl.currentTime >= musicStopAt){
@@ -102,134 +80,72 @@
       stopMusicOnly();
       return;
     }
-    if(!musicBackdrop.hidden) updateMusicPlayhead();
     musicRafId = requestAnimationFrame(musicTick);
   }
 
-  function updateMusicPlayhead(){
-    var dur = songDuration();
-    var ct = songAudioEl.currentTime;
-    var pct = dur > 0 ? Math.min(100, (ct/dur)*100) : 0;
-    musicTimelinePlayed.style.width = pct + '%';
-    musicTimelineHead.style.left = pct + '%';
-    musicTimeReadout.textContent = formatTime(ct) + ' / ' + (dur > 0 ? formatTime(dur) : '0:00');
-    var idx = markerIdxAt(ct);
-    musicCurrentBild.textContent = idx >= 0 ? (idx+1) + ' · ' + state.formations[idx].name : '–';
-    Array.prototype.forEach.call(musicMarkerList.children, function(row){
-      row.classList.toggle('music-row--current', Number(row.dataset.idx) === idx);
-    });
+  // The play button and the Leertaste. Paused where the song is heard (Bluetooth delay, js/playback.js),
+  // so "Jetzt" and the next play carry on from what was heard; paused during a Vorlauf, play still
+  // leads up to that Bild rather than stopping at it.
+  function toggleMusic(){
+    if(!hasSong()) return;
+    if(!songAudioEl.paused){
+      var h = heardSongTime();
+      stopMusicOnly();
+      songAudioEl.pause(); // also a song started elsewhere
+      songAudioEl.currentTime = h;
+      return;
+    }
+    var dur = songDur(), ct = songAudioEl.currentTime;
+    if(dur > 0 && ct >= dur - 0.05){ playMusicFrom(0); return; }
+    playMusicFrom(ct, musicAnchor > ct && musicAnchor - ct <= prerollSec() ? musicAnchor : ct);
+  }
+  // From an Abschnitt's start (with the Vorlauf) to its end.
+  function playSection(sec){
+    playMusicFrom(Math.max(0, sec.start - prerollSec()), sec.start, Math.min(sec.end, songDur() || sec.end));
   }
 
   function updateMusicUI(){
-    var on = musicOnlyActive;
-    musicOnlyBtn.classList.toggle('active', on);
-    musicOnlyBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    var on = !songAudioEl.paused;
     musicIconPlay.hidden = on;
     musicIconPause.hidden = !on;
-    musicPlayBtn.setAttribute('aria-label', on ? 'Musik pausieren' : 'Musik abspielen');
-    if(!musicBackdrop.hidden) updateMusicPlayhead();
+    musicPlayBtn.setAttribute('aria-label', on ? 'Anhalten' : 'Abspielen');
   }
-
-  function updateMusicOnlyBtnVisibility(){
-    musicOnlyBtn.disabled = document.getElementById('musikOpenBtn').disabled = !hasSong(); // the Musik page's tabs (index.html)
-    if(!hasSong()) stopMusicOnly();
+  ['play', 'pause'].forEach(function(t){ songAudioEl.addEventListener(t, updateMusicUI); });
+  // The readout, called by the page's frame loop (js/beats.js); not while a time is being typed.
+  function updateMusicTime(t){
+    if(document.activeElement !== musicStartInput) musicStartInput.value = formatTime(t);
+    musicDurOut.textContent = ' / ' + formatTime(songDur());
   }
-
-  function renderMusicTimeline(){
-    var dur = songDuration();
-    musicTimelineFlags.innerHTML = '';
-    if(dur <= 0) return;
-    markerWaypoints().forEach(function(p){
-      var flag = document.createElement('div');
-      flag.className = 'timeline-flag';
-      flag.style.left = Math.min(100, (p.time/dur)*100) + '%';
-      flag.textContent = String(p.idx+1);
-      flag.title = state.formations[p.idx].name + ' — ' + formatTime(p.time);
-      musicTimelineFlags.appendChild(flag);
-    });
+  // A typed time goes there (playing, play goes on from there).
+  function seekFromInput(){
+    var t = parseTimeInput(musicStartInput.value);
+    if(t === null || !songDur()) return;
+    t = Math.min(songDur(), Math.max(0, t));
+    if(musicOnlyActive) playMusicFrom(t); else { songAudioEl.currentTime = t; musicAnchor = t; }
   }
+  musicStartInput.addEventListener('change', seekFromInput);
+  musicStartInput.addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){ e.preventDefault(); musicStartInput.blur(); }
+    else if(e.key === 'Escape'){ e.stopPropagation(); musicStartInput.value = ''; musicStartInput.blur(); }
+  });
 
-  // Only marked Bilder, in song order — an unmarked Bild has no place in the song to start from.
-  function renderMusicMarkerList(){
-    var pts = markerWaypoints();
-    musicMarkerList.innerHTML = '';
-    musicNoMarkersHint.hidden = pts.length > 0;
-    pts.forEach(function(p){
-      var f = state.formations[p.idx];
-      var row = document.createElement('div');
-      row.className = 'marker-row';
-      row.dataset.idx = String(p.idx);
-      var badge = document.createElement('span');
-      badge.className = 'marker-badge';
-      badge.textContent = String(p.idx+1).padStart(2,'0');
-      var name = document.createElement('span');
-      name.className = 'marker-name';
-      name.textContent = f.name;
-      var time = document.createElement('span');
-      time.className = 'marker-time';
-      time.textContent = formatTime(p.time);
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'btn-ghost marker-now-btn';
-      setIconLabel(btn, 'play', 12, 'Ab hier');
-      btn.setAttribute('aria-label', 'Musik ab Bild ' + (p.idx+1) + ' abspielen');
-      btn.addEventListener('click', function(){
-        var start = Math.max(0, p.time - prerollSec());
-        musicStartInput.value = formatTime(start);
-        playMusicFrom(start, p.time);
-      });
-      row.appendChild(badge);
-      row.appendChild(name);
-      row.appendChild(time);
-      row.appendChild(btn);
-      musicMarkerList.appendChild(row);
-    });
-  }
-
-  // The dialog covers the playbar, so it carries its own copy of the Tempo slider and field: same
-  // songTempo, same songRate() mapping. applyTempo() (js/playback.js) calls this after every change,
-  // from either control or a song being loaded/removed.
+  // The Tempo popover carries its own copy of the dock's Tempo slider and field: same songTempo, same
+  // songRate() mapping. applyTempo() (js/playback.js) calls this after every change, from either
+  // control or a song being loaded/removed.
   function syncMusicRate(){
+    var r = songRate();
     musicRateSlider.value = songTempo;
-    if(document.activeElement !== musicRateInput) musicRateInput.value = formatDecimal(songRate(), 2);
+    if(document.activeElement !== musicRateInput) musicRateInput.value = formatDecimal(r, 2);
+    musicTempoBtn.textContent = '';
+    musicTempoBtn.appendChild(document.createElement('span')).textContent = 'Tempo'; // the phone shows only the value
+    musicTempoBtn.firstChild.className = 'mk-long';
+    musicTempoBtn.append(formatDecimal(r, Math.round(r * 100) % 10 ? 2 : 1) + '×');
   }
   musicRateSlider.addEventListener('input', function(){ setSongTempo(+musicRateSlider.value); });
   wireTempoInput(musicRateInput, function(r){ setSongTempo(songTempoForRate(r)); });
   musicRateResetBtn.addEventListener('click', function(){ setSongTempo(50); });
 
-  function openMusicModal(){
-    var song = hasSong();
-    musicNoSongHint.hidden = song;
-    musicSongArea.hidden = !song;
-    if(song){
-      // Pre-fill with where the regular play button would start the song for the selected Bild.
-      if(!musicOnlyActive) musicStartInput.value = formatTime(playbackStartTime());
-      renderMusicMarkerList();
-      renderMusicTimeline();
-      syncMusicRate();
-      updateMusicUI();
-    }
-    musicBackdrop.hidden = false;
-  }
-  // Closing pauses the song — music that keeps going with the dialog gone was surprising (#2168).
-  function closeMusicModal(){ stopMusicOnly(); musicBackdrop.hidden = true; }
-
-  musicPlayBtn.addEventListener('click', function(){
-    if(musicOnlyActive){ stopMusicOnly(); return; }
-    var dur = songDuration();
-    var ct = songAudioEl.currentTime;
-    if(dur > 0 && ct >= dur - 0.05){ playMusicFrom(0); return; }
-    // Paused during a Vorlauf: still lead up to that marker rather than stop at it.
-    playMusicFrom(ct, musicAnchor > ct && musicAnchor - ct <= prerollSec() ? musicAnchor : ct);
-  });
-  function startFromInput(){
-    var t = parseTimeInput(musicStartInput.value);
-    if(t === null){ musicStartInput.focus(); return; }
-    musicStartInput.value = formatTime(t);
-    playMusicFrom(t);
-  }
-  musicStartBtn.addEventListener('click', startFromInput);
-  musicStartInput.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); startFromInput(); } });
+  musicPlayBtn.addEventListener('click', toggleMusic);
   musicStopAtNext.addEventListener('change', function(){
     if(musicOnlyActive) musicStopAt = musicStopAtNext.checked ? nextMarkerAfter(Math.max(songAudioEl.currentTime, musicAnchor)) : null;
   });
@@ -237,15 +153,6 @@
   musicPrerollInput.addEventListener('change', function(){
     musicPrerollInput.value = String(prerollSec());
     try{ localStorage.setItem(PREROLL_KEY, musicPrerollInput.value); }catch(e){}
-  });
-  musicTimelineEl.addEventListener('click', function(e){
-    var dur = songDuration();
-    if(dur <= 0) return;
-    var rect = musicTimelineEl.getBoundingClientRect();
-    var t = Math.min(1, Math.max(0, (e.clientX - rect.left)/rect.width))*dur;
-    musicStartInput.value = formatTime(t);
-    if(musicOnlyActive) playMusicFrom(t);
-    else { songAudioEl.currentTime = t; musicAnchor = t; updateMusicPlayhead(); }
   });
 
   // The paused check matters: playMusicFrom() may pausePlayback() and then play() in the same
@@ -257,15 +164,40 @@
     cancelAnimationFrame(musicRafId);
     updateMusicUI();
   });
-  songAudioEl.addEventListener('durationchange', function(){ if(!musicBackdrop.hidden){ renderMusicTimeline(); updateMusicPlayhead(); } });
   // applySongSource() (js/main.js) sets or clears src whenever the project's song changes.
-  songAudioEl.addEventListener('loadstart', updateMusicOnlyBtnVisibility);
-  songAudioEl.addEventListener('emptied', updateMusicOnlyBtnVisibility);
-  // The marker modal previews the same song with its own controls — hand the element over.
-  markerBtn.addEventListener('click', stopMusicOnly);
+  songAudioEl.addEventListener('emptied', function(){ if(!hasSong()) stopMusicOnly(); });
 
-  musicOnlyBtn.addEventListener('click', openMusicModal);
-  musicCloseBtn.addEventListener('click', closeMusicModal);
-  musicBackdrop.addEventListener('click', function(e){ if(e.target === musicBackdrop) closeMusicModal(); });
-
-  updateMusicOnlyBtnVisibility();
+  /* The page's popovers: the song's „…“, Tempo, the keys behind „?“ and, on the phone, „Erkennen“.
+     One open at a time; Escape or a press outside closes it, a menu item closes its menu. */
+  var musikPops = [['songMenuBtn', 'songMenu'], ['musicTempoBtn', 'musicTempoPop'], ['musikKeysBtn', 'musikKeys'], ['mkDetectBtn', 'mkDetect']].map(function(p){
+    return {btn: document.getElementById(p[0]), pop: document.getElementById(p[1])};
+  });
+  function setPop(p, open){
+    p.btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    p.pop.classList.toggle('open', open);
+  }
+  musikPops.forEach(function(p){
+    p.btn.addEventListener('click', function(){
+      var open = !p.pop.classList.contains('open');
+      musikPops.forEach(function(o){ setPop(o, false); });
+      setPop(p, open);
+    });
+    p.pop.addEventListener('click', function(e){
+      var b = e.target.closest('button');
+      if(b && p.pop.id !== 'musicTempoPop') setPop(p, false);
+    });
+  });
+  document.addEventListener('pointerdown', function(e){
+    musikPops.forEach(function(p){ if(p.pop.classList.contains('open') && !p.pop.contains(e.target) && !p.btn.contains(e.target)) setPop(p, false); });
+  });
+  // Capture: Escape closes the popover only, not also the open Abschnitt (js/beats.js); a field in it
+  // takes the first Escape itself (it drops what was typed).
+  document.addEventListener('keydown', function(e){
+    if(e.key !== 'Escape') return;
+    musikPops.forEach(function(p){
+      if(!p.pop.classList.contains('open') || p.pop.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+      setPop(p, false);
+      p.btn.focus();
+      e.stopImmediatePropagation();
+    });
+  }, true);
