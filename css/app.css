@@ -1599,11 +1599,6 @@ body.share-no-media #songPickBtn{pointer-events:none;opacity:.45;}
   .film-bar{min-height:32px;}
   .film-bar-n{width:24px;font-size:13px;}
   .film-bar-fig,.film-between-name{height:30px;font-size:16px;}
-  /* Erst hin, dann tippen (#2376): ins Feld nur an der Jetzt-Linie, am gewählten Bild und an der gezeigten
-     Zwischenposition — sonst springt ein Tipp dorthin (js/phone.js), statt die Tastatur zu öffnen */
-  .film-bar:not(.now) .film-bar-fig,
-  .film-card:not(.active) :is(textarea.fname,.film-category-input),
-  .film-bar-between:not(:has(.film-between-chip.active)) .film-between-name{pointer-events:none;}
   .film-bar-between{min-height:34px;font-size:14px;}
   .film-bar.now{border-radius:var(--radius);background:color-mix(in srgb,var(--accent) 7%,transparent);}
   .film-bar.now .film-bar-n{color:var(--accent-ink);font-weight:600;}

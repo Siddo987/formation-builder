@@ -207,7 +207,7 @@
     phoneMq.addEventListener('change', build);
     build();
     show();
-    return {build: build, show: show, begin: begin, finish: finish};
+    return {build: build, show: show};
   })();
 
   /* ----- Ablauf: the Jetzt line ----- */
@@ -326,28 +326,6 @@
     track.addEventListener('touchend', lift, {passive: true});
     track.addEventListener('touchcancel', lift, {passive: true});
     track.addEventListener('wheel', function(){ userScroll = true; }, {passive: true});
-
-    // A tap first goes there, a second one edits (#2376): a bar away from the line jumps to its start
-    // (its Figur field takes taps only on the line, css/app.css), a Bild gets selected, a
-    // Zwischenposition posed — no keyboard from a finger that only meant to scroll or to get somewhere.
-    track.addEventListener('click', function(e){
-      if(!on() || picking() || e.target.closest('button, input, textarea, summary, .film-preview, .film-between-chip')) return;
-      var bar = e.target.closest('.film-bar'), dur = isSyncActive() ? songDurationSec() : 0;
-      if(bar && dur){
-        phoneScrub.begin();
-        scrubTo((+bar.dataset.t + 0.001) / dur); // a hair in, so rounding doesn't land in the bar before
-        phoneScrub.finish();
-        return;
-      }
-      var card = e.target.closest('.film-card:not(.active)');
-      if(card){
-        var idx = state.formations.findIndex(function(f){ return f.id === card.dataset.id; });
-        if(idx >= 0) selectFormation(idx); // js/formations.js
-        return;
-      }
-      var chip = e.target.closest('.film-bar-between') && e.target.closest('.film-bar-between').querySelector('.film-between-chip:not(.active)');
-      if(chip) chip.click();
-    });
     track.addEventListener('scroll', function(){
       if(!userScroll) return; // our own scrolling
       userUntil = Date.now() + 2500; // playing, the list waits a moment before it follows again
