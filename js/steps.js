@@ -368,12 +368,19 @@
   function overviewCard(title, pos, note, paths, phrasingIdx){
     var card = document.createElement('div');
     card.className = 'step-card';
+    // One line per number, below each other (#2360); where anyone stands apart, Follow gets a second column.
     var dots = [], coords = document.createElement('div');
-    coords.className = 'step-all-coords';
+    var anySplit = state.dancers.some(function(d){ return pos[followKey(d.id)]; });
+    coords.className = 'step-all-coords' + (anySplit ? ' split' : '');
     state.dancers.forEach(function(d){
-      [d.id, followKey(d.id)].forEach(function(k, i){
+      var keys = [d.id, followKey(d.id)];
+      if(!pos[keys[0]] && !pos[keys[1]]) return;
+      keys.forEach(function(k, i){
         var p = pos[k];
-        if(!p) return;
+        if(!p){
+          if(anySplit) coords.appendChild(document.createElement('span'));
+          return;
+        }
         dots.push({x: p.x, y: p.y, label: initials(d.name), follow: i === 1});
         var row = coords.appendChild(document.createElement('span'));
         row.appendChild(document.createElement('b')).textContent = markerDisplayName(k);

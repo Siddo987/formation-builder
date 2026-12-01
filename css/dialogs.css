@@ -555,9 +555,10 @@ body.dancer-view :is(.tool-tile[data-proxy="rosterToggleBtn"],.tool-tile[data-to
   }
   .step-dot-all.step-dot-follow{background:#fff; border:1px dashed #3a3050; color:#3a3050;}
   .step-all-coords{
-    display:grid; grid-template-columns:repeat(auto-fill,minmax(9rem,1fr)); gap:.05rem .8rem;
+    display:grid; grid-template-columns:max-content; gap:.05rem 1.6rem;
     margin:.25rem 0 0; font-size:.74rem; font-variant-numeric:tabular-nums;
   }
+  .step-all-coords.split{grid-template-columns:max-content max-content;}
   .step-dot-between{
     background:#c7c0d6; border:1.5px solid #fff; color:#3a3050;
     font-family:var(--font-mono); font-size:.44rem; font-weight:800;
