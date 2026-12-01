@@ -136,7 +136,12 @@
       dotsAt.push({x: at ? at.x : stepPctX(pos.x), y: at ? at.y : stepPctY(pos.y)});
       dot.style.left = dotsAt[dotsAt.length - 1].x + '%';
       dot.style.top = dotsAt[dotsAt.length - 1].y + '%';
-      if(label !== undefined) dot.textContent = label;
+      // The number as SVG text: a line of text snaps to whole pixels in the PDF and sat high (#2361).
+      if(label !== undefined){
+        var t = dot.appendChild(document.createElementNS(SVG_NS, 'svg')).appendChild(document.createElementNS(SVG_NS, 'text'));
+        t.setAttribute('x', '50%'); t.setAttribute('y', '50%');
+        t.textContent = label;
+      }
       room.appendChild(dot);
     }
     // Each Zwischenposition's name goes beside its dot, after all dots are down: right of it (left

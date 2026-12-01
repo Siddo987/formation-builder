@@ -524,6 +524,8 @@ body.dancer-view :is(.tool-tile[data-proxy="rosterToggleBtn"],.tool-tile[data-to
   .step-wall-left{left:2px; top:50%; transform:translateY(-50%); writing-mode:vertical-rl; text-orientation:mixed;}
   .step-wall-right{right:2px; top:50%; transform:translateY(-50%) rotate(180deg); writing-mode:vertical-rl; text-orientation:mixed;}
   .step-dot{position:absolute; width:12px; height:12px; border-radius:50%; transform:translate(-50%,-50%);} /* about a metre on a 14 m room (#2216) */
+  .step-dot svg{position:absolute; inset:0; width:100%; height:100%; overflow:visible;}
+  .step-dot text{text-anchor:middle; dominant-baseline:central; fill:currentColor;}
   .step-dot-primary{background:#d99a34; border:1.5px solid #fff; box-shadow:0 0 0 1px #d99a34;}
   .step-dot-secondary{background:#fff; border:1.5px solid #bbb;}
   /* Paar in diesem Bild in Lead & Follow geteilt: beide Punkte mit L/F beschriftet, Follow gestrichelt */
