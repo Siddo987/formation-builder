@@ -149,7 +149,15 @@
     if(songSourceUrl){ URL.revokeObjectURL(songSourceUrl); songSourceUrl = null; }
     if(song && song.blob && /mpeg|mp3/i.test(song.mime + ' ' + song.name) && window.MediaSource && MediaSource.isTypeSupported('audio/mpeg')){
       var ms = new MediaSource(), url = songSourceUrl = URL.createObjectURL(ms);
-      var plain = function(){ if(songSourceUrl === url) songAudioEl.src = song.url; };
+      var plain = function(){ // keeps the spot and play state when it takes over mid-song
+        if(songSourceUrl !== url) return;
+        songSourceUrl = null;
+        URL.revokeObjectURL(url);
+        var t = songAudioEl.currentTime, go = !songAudioEl.paused;
+        songAudioEl.src = song.url;
+        if(t) songAudioEl.currentTime = t;
+        if(go) songAudioEl.play().catch(function(){});
+      };
       songAudioEl.src = url;
       ms.addEventListener('sourceopen', function(){
         song.blob.arrayBuffer().then(function(buf){
@@ -159,6 +167,27 @@
             if(!sb.buffered.length) plain(); // not an MP3 after all
             else if(ms.readyState === 'open') ms.endOfStream();
           });
+          // A browser may drop parts of the buffer to free memory (Safari does under memory pressure);
+          // playing into such a gap hung for good. Whenever the song waits or jumps outside what is
+          // buffered, the whole file goes in again — or, if that fails, the plain file takes over (#2378).
+          function refill(){
+            if(songSourceUrl !== url){ // another song (or the plain file) took over
+              songAudioEl.removeEventListener('waiting', refill);
+              songAudioEl.removeEventListener('seeking', refill);
+              return;
+            }
+            if(sb.updating || !(songAudioEl.duration > 0)) return;
+            var t = songAudioEl.currentTime, b = sb.buffered;
+            if(t >= songAudioEl.duration - 0.1) return;
+            for(var i = 0; i < b.length; i++) if(t >= b.start(i) && t < b.end(i) - 0.1) return;
+            song.blob.arrayBuffer().then(function(again){
+              if(songSourceUrl !== url || sb.updating) return;
+              sb.timestampOffset = 0; // MP3 appends in sequence: start the file at 0 again
+              sb.appendBuffer(again);
+            }).catch(plain);
+          }
+          songAudioEl.addEventListener('waiting', refill);
+          songAudioEl.addEventListener('seeking', refill);
           sb.appendBuffer(buf);
         }).catch(plain);
       }, {once:true});
